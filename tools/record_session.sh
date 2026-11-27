@@ -286,7 +286,7 @@ cat > "$DIR/session.md" <<EOF
 | Rig | ESP32-S3-DevKitC-1 N16R8, on-module PCB antenna |
 | Firmware | esp-csi \`$(fw_hash)\` |
 | Console | 921600 baud, CH343 → \`$PORT\` |
-| Operator | ${USER}@$(hostname -s) |
+| Operator | ${CSI_OPERATOR:-operator@workstation} |
 
 **Notes:** ${NOTES:-_}
 
