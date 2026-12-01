@@ -54,11 +54,13 @@ def classify(name: str, stats: dict | None, md: dict) -> str:
 
 
 def main() -> int:
-    rows = []
+    rows, provenance = [], []
     for name in sorted(os.listdir(DATA)):
         d = os.path.join(DATA, name)
         if not os.path.isdir(d):
             continue
+        if os.path.isfile(os.path.join(d, "PROVENANCE.md")):
+            provenance.append(name)
         md = parse_session_md(os.path.join(d, "session.md"))
         stats = None
         sp = os.path.join(d, "csi_stats.json")
@@ -113,6 +115,24 @@ def main() -> int:
             f"{('`' + r['conds'] + '`') if r['conds'] else '—'} | "
             f"{r['span']:.0f} s | {r['rows']:,} | {r['dist'] or '—'} | {r['status']} |"
         )
+    lines += [
+        "",
+        "The `node→AP` column is the **ESP↔AP link length**, not the subject",
+        "distance. The controlled positions are **P1 (~120 cm from the node)**",
+        "and **P1n (80 cm from the node)**, used by both the person control and",
+        "the L2 object test; P3 is on the sofa, off the link.",
+    ]
+    if provenance:
+        lines += [
+            "",
+            "## Provenance notes",
+            "",
+            "These sessions have a `PROVENANCE.md` correcting metadata that the",
+            "capture template got wrong (e.g. the subject position). Read it before",
+            "using the session:",
+            "",
+        ]
+        lines += [f"- `{n}`" for n in provenance]
     lines += [
         "",
         "## Reading the status",

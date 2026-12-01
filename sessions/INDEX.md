@@ -21,6 +21,27 @@ still a valid record of a session that happened.
 | `20261126_1039_alternating_A` | 2026-11-26T08:39:42Z | `alternating` | `empty_room / person_in_zone_static` | 488 s | 48,958 | 260 cm | **partial** |
 | `20261126_1050_alternating_A` | 2026-11-26T08:50:47Z | `alternating` | `empty_room / person_in_zone_static` | 600 s | 60,186 | 260 cm | complete |
 | `20261127_1124_alternating_A` | 2026-11-27T09:24:25Z | `alternating` | `empty_room / person_in_zone_static` | 600 s | 60,283 | 260 cm | complete |
+| `20261128_2208_alternating_A` | 2026-11-28T20:08:46Z | `alternating` | `empty_room / person_in_zone_static` | 600 s | 60,764 | 260 cm | complete |
+| `20261201_1802_alternating_A` | 2026-12-01T16:02:22Z | `alternating` | `object_in_zone / empty_room` | 900 s | 90,117 | 260 cm | complete |
+| `20261201_1829_alternating_A` | 2026-12-01T16:29:13Z | `alternating` | `object_in_zone / empty_room` | 900 s | 90,075 | 260 cm | complete |
+| `20261201_1901_alternating_A` | 2026-12-01T17:01:44Z | `alternating` | `object_in_zone / empty_room` | 900 s | 90,105 | 260 cm | complete |
+| `20261201_2002_alternating_A` | 2026-12-01T18:02:47Z | `alternating` | `object_in_zone / empty_room` | 900 s | 90,385 | 260 cm | complete |
+
+The `node→AP` column is the **ESP↔AP link length**, not the subject
+distance. The controlled positions are **P1 (~120 cm from the node)**
+and **P1n (80 cm from the node)**, used by both the person control and
+the L2 object test; P3 is on the sofa, off the link.
+
+## Provenance notes
+
+These sessions have a `PROVENANCE.md` correcting metadata that the
+capture template got wrong (e.g. the subject position). Read it before
+using the session:
+
+- `20261126_1050_alternating_A`
+- `20261127_1124_alternating_A`
+- `20261128_2208_alternating_A`
+- `20261201_2002_alternating_A`
 
 ## Reading the status
 

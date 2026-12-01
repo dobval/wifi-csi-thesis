@@ -30,9 +30,11 @@ import sys
 
 import numpy as np
 
+import csi_common as cc
+
 WIN = 200      # 2 s at ~100 Hz
 HOP = 200      # non-overlapping
-BANDS = 8
+BANDS = cc.BANDS
 NPERM = 200
 
 
@@ -49,7 +51,7 @@ def load(path: str, skip: int = 0) -> tuple[np.ndarray, np.ndarray, list[int]]:
                 continue
             if len(v) != 128:
                 continue          # truncated seam line
-            amp.append(np.hypot(v[0::2], v[1::2]))
+            amp.append(np.hypot(v[0::2], v[1::2])[cc.VALID_SUBCARRIERS])
             rssi.append(float(row[3]))
             seqs.append(int(row[1]))
     a, r, s = np.asarray(amp), np.asarray(rssi), seqs
@@ -90,8 +92,9 @@ def feats(amp: np.ndarray, rssi: np.ndarray) -> np.ndarray:
     n = len(W)
     mu, sd = W.mean(1), W.std(1)
     g = mu.mean(1, keepdims=True) + 1e-9
-    mu_b = (mu / g).reshape(n, BANDS, -1).mean(2)
-    sd_b = (sd / g).reshape(n, BANDS, -1).mean(2)
+    slices = cc.band_slices(mu.shape[1])
+    mu_b = np.stack([(mu / g)[:, idx].mean(1) for idx in slices], axis=1)
+    sd_b = np.stack([(sd / g)[:, idx].mean(1) for idx in slices], axis=1)
     return np.hstack([mu_b, sd_b, R.mean(1, keepdims=True), R.std(1, keepdims=True)])
 
 

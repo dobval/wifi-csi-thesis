@@ -1,0 +1,21 @@
+ALTERNATING SCHEDULE — 5 cycles x 90s per block (900s)
+
+Contrast: object_in_zone  <->  empty_room
+
+Start the phone timer the instant you press Enter. The measurement begins
+85s + ~5s boot after that, i.e. at phone time ~90s, so:
+  - block boundaries are phone readings 180s, 270s, ...
+  - the first 20s and last 20s of each block are discarded as transition
+  - floor marks and posture: docs/layout.md
+
+block  condition                ready by   what to do
+1      object_in_zone           90s        place the object at P1n (80 cm from the node, measured at the center of the bottle and at the edge of the controller), then leave the room
+2      empty_room               180s       out of the room, door closed, nobody else in
+3      object_in_zone           270s       place the object at P1n (80 cm from the node, measured at the center of the bottle and at the edge of the controller), then leave the room
+4      empty_room               360s       out of the room, door closed, nobody else in
+5      object_in_zone           450s       place the object at P1n (80 cm from the node, measured at the center of the bottle and at the edge of the controller), then leave the room
+6      empty_room               540s       out of the room, door closed, nobody else in
+7      object_in_zone           630s       place the object at P1n (80 cm from the node, measured at the center of the bottle and at the edge of the controller), then leave the room
+8      empty_room               720s       out of the room, door closed, nobody else in
+9      object_in_zone           810s       place the object at P1n (80 cm from the node, measured at the center of the bottle and at the edge of the controller), then leave the room
+10     empty_room               900s       out of the room, door closed, nobody else in

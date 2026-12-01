@@ -1,5 +1,20 @@
 # Alternating protocol — first partial run, 2026-11-26
 
+> **Correction 2026-11-28.** The shape correlations and the "frequency-flat /
+> CSI adds nothing" conclusion below were computed over all 64 CSI slots.
+> Slots 0 and 27–37 are always zero; including them inflated the correlations.
+> With the 52 valid subcarriers masked, the across-condition shape correlation
+> is **0.743** on 2026-11-27 and **0.264** on 2026-11-28, not 0.967/0.928, and
+> the 80 cm perturbation has a measurable frequency-selective component. The
+> gain-level result and the drift warning stand. Read
+> `results/20261128_detection_limits/ANALYSIS.md` before citing any shape
+> number in this file.
+>
+> **Ladder change (2026-12-01).** The stationary-person result in this file is
+> now **Control C1**, not L3. The active ladder is **L1 human motion** and
+> **L2 object/furniture rearrangement** (`object_in_zone`). Breathing is
+> dropped.
+
 `data/20261126_0949_alternating_A_PARTIAL/` — 360 s captured, 35 643 rows,
 0 sequence gaps, 100.2 Hz, channel 6, 0 malformed rows.
 
@@ -131,18 +146,21 @@ nobody in the room. The 6 h soak showed minute-to-minute steps up to 4.1 dB.
 
 ### What this means
 
-At 260 cm and 88 cm, a stationary person is a **frequency-flat ~1 dB
-perturbation, below the link's own drift**. CSI carries no information that RSSI
-does not, because the body is not changing the multipath *structure* — only the
-overall level. Posture, facing and arm position are therefore not the source of
-the variance; they were ruled out by the invariant shape.
+With the node **260 cm from the AP** and both antennas at 88 cm, a stationary
+person at **~120 cm from the node** (P1) is a **frequency-flat ~1 dB
+perturbation, below the link's own drift**. (The 260 cm is the node↔AP link,
+not the node↔person distance.) CSI carries no information that RSSI does not,
+because the body is not changing the multipath *structure* — only the overall
+level. Posture, facing and arm position are therefore not the source of the
+variance; they were ruled out by the invariant shape.
 
 Two honest options:
 
-1. **Report it as the detection envelope.** "At 260 cm, both antennas at 88 cm, a
-   stationary person is a ~1 dB frequency-flat perturbation, indistinguishable
-   from the link's 2.2 dB/10 min drift. CSI offers no gain over RSSI at this
-   geometry." That is a defensible negative result.
+1. **Report it as the detection envelope.** "With the node 260 cm from the AP and
+   both antennas at 88 cm, a stationary person 120 cm from the node is a ~1 dB
+   frequency-flat perturbation, indistinguishable from the link's 2.2 dB/10 min
+   drift. CSI offers no gain over RSSI at this geometry." That is a defensible
+   negative result. (260 cm is the link length, not the person distance.)
 2. **Change the geometry so the body intercepts a meaningful share of the power.**
    Standing in the near field of one antenna (~60–80 cm) loads and detunes it,
    producing large and frequency-selective changes. That is where CSI should
@@ -153,8 +171,8 @@ Two honest options:
 
 ## Near-field position — `20261127_1124_alternating_A` (600 s, 5 pairs)
 
-P1 moved from ~120 cm (mid-point of the 260 cm link) to **~80 cm from the node**.
-Same protocol, 10/10 blocks, 60 283 rows, 0 skipped.
+P1 moved from **~120 cm from the node** to **~80 cm from the node**. The node↔AP
+link stayed at 260 cm. Same protocol, 10/10 blocks, 60 283 rows, 0 skipped.
 
 | cycle | empty | person | delta |
 |---|---|---|---|
@@ -168,9 +186,10 @@ Same protocol, 10/10 blocks, 60 283 rows, 0 skipped.
 d = 1.46. At that effect size ~4 pairs suffice: this is the first statistically
 significant L3 result.
 
-The sign also flipped. At the mid-point the person *raised* the level (phase
-cancellation); at 80 cm they consistently *lower* it. That is shadowing dominating
-over cancellation, which is what moving into the antenna's near field should do.
+The sign also flipped. At 120 cm the person *raised* the level (consistent with
+phase cancellation); at 80 cm they consistently *lower* it. That is shadowing
+dominating over cancellation, which is what moving into the antenna's near field
+should do.
 
 ### But RSSI still ties CSI
 

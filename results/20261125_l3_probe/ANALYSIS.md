@@ -1,7 +1,29 @@
 # L3 probe — drift-limited negative result
 
-Six 300 s sessions recorded 2026-11-25, placement A (260 cm AP ↔ node, 88 cm,
-taped, PC-end cable breaks, no LOS block). Subject ~200 cm from the AP.
+> **Correction 2026-11-28.** The features below were computed over all 64 CSI
+> slots; only **52 are real subcarriers** (slots 0 and 27–37 are always zero).
+> Re-running `probe_l3.py` with the mask changes the best feature but not the
+> conclusion. For the interleaved pair (15:25 empty vs 15:33 person), the best
+> feature is now `rssi_mean` at AUC 0.908, not `sd_band6` at 0.953; for the two
+> empty sessions (15:25 vs 15:40), `rssi_mean` is still AUC 1.000. The
+> drift-limited reading and the withdrawal of the early 0.870–0.980 AUCs stand.
+> See `results/20261128_detection_limits/ANALYSIS.md` §1.
+>
+> **Distance convention:** the **260 cm below is the AP↔node link**, not the
+> subject distance. The only controlled in-zone person positions in the project
+> are **P1 (~120 cm from the node)** and **P1n (80 cm from the node)**. The
+> `person_out_of_zone` sessions are on the sofa, off the link; their distance is
+> not an in-zone condition.
+>
+> **Ladder change (2026-12-01).** The stationary-human material in this file is
+> now **Control C1**, not L3. The active ladder is **L1 human motion** and
+> **L2 object/furniture rearrangement** (`object_in_zone`). Breathing is
+> dropped.
+
+Six 300 s sessions recorded 2026-11-25, placement A (260 cm node↔AP link,
+88 cm antennas, taped, PC-end cable breaks, no LOS block). The subject was on
+the sofa at P3, off the node–AP line; this is the out-of-zone condition, not the
+P1 (120 cm) or P1n (80 cm) in-zone position.
 
 | Session | Label |
 |---|---|

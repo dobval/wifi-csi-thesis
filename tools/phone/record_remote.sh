@@ -22,6 +22,13 @@
 #   ./record_remote.sh --status    # is a capture running on the PC?
 #   ./record_remote.sh --stop      # SIGTERM the remote worker (finalises it)
 #
+# Object / furniture rearrangement test:
+#   ./record_remote.sh --alternate 90 --cycles 5 --guard 20 \
+#       --condition-b object_in_zone \
+#       --subject-distance-cm 80 --position-text "P1n (80 cm from the node)" \
+#       --notes "wooden chair, 45x45x90 cm, same orientation"
+# The object type/size/material goes in --notes; the label stays object_in_zone.
+#
 # Ctrl-C here stops the phone loop AND stops the PC capture (EXIT trap). A SIGKILL
 # from Android cannot be trapped, so keep the screen on and the app in the
 # foreground; otherwise the PC capture runs on unguided.
@@ -36,6 +43,7 @@ HOST="${CSI_HOST:-pc}"
 REPO="${CSI_REPO:-~/Documents/UNI/BEng_Project/wifi-csi-thesis}"
 ALTERNATE=60
 CYCLES=5
+GUARD=10
 DIST_CM=260
 HEIGHT_CM=88
 LEAD=""
@@ -47,6 +55,8 @@ MODE=run
 NOTES="phone-cued alternating block"
 COND_A="empty_room"
 COND_B="person_in_zone_static"
+SUBJ_DIST_CM=120
+POSITION_TEXT="P1 (120 cm from the node)"
 BAR_W=42
 
 usage() {
@@ -62,10 +72,13 @@ while [[ $# -gt 0 ]]; do
     --repo)         REPO="${2:?}"; shift 2 ;;
     --alternate)    ALTERNATE="${2:?}"; shift 2 ;;
     --cycles)       CYCLES="${2:?}"; shift 2 ;;
+    --guard)        GUARD="${2:?}"; shift 2 ;;
     --distance-cm)  DIST_CM="${2:?}"; shift 2 ;;
     --height-cm)    HEIGHT_CM="${2:?}"; shift 2 ;;
     --condition-a)  COND_A="${2:?}"; shift 2 ;;
     --condition-b)  COND_B="${2:?}"; shift 2 ;;
+    --subject-distance-cm) SUBJ_DIST_CM="${2:?}"; shift 2 ;;
+    --position-text) POSITION_TEXT="${2:?}"; shift 2 ;;
     --lead)         LEAD="${2:?}"; LEAD_GIVEN=1; shift 2 ;;
     --boot)         BOOT="${2:?}"; shift 2 ;;
     --notes)        NOTES="${2:?}"; shift 2 ;;
@@ -115,8 +128,9 @@ now_us() {
 cond_text() {
   case "$1" in
     empty_room)            echo "out of the room, door closed" ;;
-    person_in_zone_static) echo "stand at P1, on the AP-node line" ;;
-    person_in_zone_moving) echo "walk slowly along the node-AP line" ;;
+    object_in_zone)        echo "place the object at ${POSITION_TEXT}, leave the room" ;;
+    person_in_zone_static) echo "stand at ${POSITION_TEXT}, stay still" ;;
+    person_in_zone_moving) echo "walk slowly along the node-AP line, past the marked position" ;;
     person_out_of_zone)    echo "sit on the sofa at P3" ;;
     *)                     echo "follow condition $1" ;;
   esac
@@ -232,14 +246,18 @@ else
   remote="cd $(printf %q "$REPO") && ./tools/record_session.sh"
 fi
 remote+=" --label alternating --alternate $ALTERNATE --cycles $CYCLES"
+remote+=" --guard $GUARD"
 remote+=" --condition-a $COND_A --condition-b $COND_B"
 remote+=" --distance-cm $DIST_CM --height-cm $HEIGHT_CM"
+remote+=" --subject-distance-cm $SUBJ_DIST_CM"
+remote+=" --position-text $(printf %q "$POSITION_TEXT")"
 remote+=" --notes $(printf %q "$NOTES")"
 
 printf '\033[H\033[2J'
 printf ' alternating capture\n'
-printf ' %d x (%ds %s + %ds %s) = %ds\n\n' \
+printf ' %d x (%ds %s + %ds %s) = %ds\n' \
        "$CYCLES" "$ALTERNATE" "$COND_A" "$ALTERNATE" "$COND_B" "$NOTE_ALT"
+printf ' position: %s\n notes   : %s\n\n' "$POSITION_TEXT" "$NOTES"
 
 if (( DRY )); then
   echo " DRY RUN: no PC. Simulating a 4 s launch."

@@ -53,4 +53,7 @@ results/**/*.log
 # ...but the small alignment sidecar is metadata, not raw capture: keep it so a
 # session can be re-aligned to wall-clock without the 13 MB payload.
 !data/**/*_clock.csv
+# The machine-readable block schedule is metadata, not raw CSI. It is needed to
+# reproduce every alternating analysis on a fresh clone.
+!data/**/schedule.csv
 

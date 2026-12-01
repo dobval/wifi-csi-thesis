@@ -18,8 +18,8 @@ wifi-csi-thesis/
 └── docs/             # scripted protocols, consent note, photos of the rig
 ```
 
-**Session protocol template** — filled in before every recording, one file per session: date/time; condition (empty / motion / seated-still / lying-still); subject; distance node→person; placement ID; furniture state; microwave present (y/n); router model; board serial; firmware build hash; notes. Folder naming: `YYYYMMDD_<condition>_<placement>`. Raw CSVs are read-only after upload.
+**Session protocol template** — filled in before every recording, one file per session: date/time; condition (empty / object-in-zone / motion); subject or object; distance node→position; placement ID; furniture state; microwave present (y/n); router model; board serial; firmware build hash; notes. Folder naming: `YYYYMMDD_<condition>_<placement>`. Raw CSVs are read-only after upload.
 
-**Labeling rules.** Motion/empty conditions use scripted in/out times logged with a phone stopwatch. Breathing sessions record 60–120 s of stillness with a phone camera on the chest; breaths are counted from the video afterwards and written into `session.md`. Family members participating get a one-page informal consent note (`docs/consent.md`) — cheap, and examiners expect it.
+**Labeling rules.** Motion/empty conditions use scripted in/out times logged with a phone stopwatch. The object condition is `object_in_zone`: a known object placed at a marked position with nobody in the room. Record the object type, size, material and orientation in `--notes` / `session.md`; the label stays generic. There are no video recordings and no breathing sessions. Family members participating get a one-page informal consent note (`docs/consent.md`) — cheap, and examiners expect it.
 
 **Domain-shift hygiene.** One variable changes per session. After any rig change (placement, furniture, Wi-Fi channel), re-record an empty baseline before collecting anything else.

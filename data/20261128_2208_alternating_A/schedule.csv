@@ -1,0 +1,11 @@
+block,condition,t_start_s,t_end_s,guard_s
+1,empty_room,0,60,10
+2,person_in_zone_static,60,120,10
+3,empty_room,120,180,10
+4,person_in_zone_static,180,240,10
+5,empty_room,240,300,10
+6,person_in_zone_static,300,360,10
+7,empty_room,360,420,10
+8,person_in_zone_static,420,480,10
+9,empty_room,480,540,10
+10,person_in_zone_static,540,600,10

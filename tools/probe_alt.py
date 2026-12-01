@@ -9,8 +9,9 @@ both conditions inside one continuous capture makes drift common-mode, so the
 comparison below is paired within the recording rather than across sessions.
 
 The null is built from the same recording: odd empty blocks vs even empty blocks.
-If the person blocks are no more separable from empty blocks than the empty blocks
-are from each other, drift still explains it.
+If the other-condition blocks are no more separable from empty blocks than the
+empty blocks are from each other, drift still explains it. The other condition
+may be `object_in_zone`, `person_in_zone_static`, or `person_in_zone_moving`.
 
 Time base: `local_timestamp` (board microseconds), unwrapped across its 2**32 us
 rollover. Row indices are NOT used, because the board stalls (max 273 ms observed)
@@ -22,40 +23,19 @@ import argparse
 import csv
 import os
 import sys
+from math import comb
 
 import numpy as np
 
-BANDS = 8
+import csi_common as cc
+
+BANDS = cc.BANDS
 NPERM = 500
-WRAP = 2 ** 32
 
 
 def load(session: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return (amp[n,64], rssi[n], t_s[n]) with t from the board clock."""
-    amp, rssi, ts = [], [], []
-    with open(os.path.join(session, "csi.csv"), newline="") as f:
-        for row in csv.reader(f):
-            if len(row) != 25 or row[0] != "CSI_DATA":
-                continue
-            try:
-                v = [int(t) for t in row[24].strip().strip('"[]').split(",")]
-            except ValueError:
-                continue
-            if len(v) != 128:
-                continue          # truncated seam line
-            amp.append(np.hypot(v[0::2], v[1::2]))
-            rssi.append(float(row[3]))
-            ts.append(int(row[18]))
-    amp, rssi, ts = np.asarray(amp), np.asarray(rssi), np.asarray(ts, dtype=np.int64)
-    if not len(ts):
-        sys.exit("no CSI rows")
-
-    # unwrap the 32-bit microsecond counter
-    d = np.diff(ts)
-    wraps = np.concatenate([[0], np.cumsum(d < 0)]).astype(np.int64)
-    t_abs = ts + wraps * WRAP
-    t_s = (t_abs - t_abs[0]) / 1e6
-    return amp, rssi, t_s
+    """Return (amp[n,52], rssi[n], t_s[n]) with null subcarriers masked."""
+    return cc.load_session(session)
 
 
 def read_schedule(session: str) -> list[dict]:
@@ -74,8 +54,8 @@ def read_schedule(session: str) -> list[dict]:
 def block_feats(amp, rssi, m):
     mu, sd = amp[m].mean(0), amp[m].std(0)
     g = mu.mean() + 1e-9
-    mb = (mu / g).reshape(BANDS, -1).mean(1)
-    sb = (sd / g).reshape(BANDS, -1).mean(1)
+    mb = np.array([mu[idx].mean() / g for idx in cc.band_slices()])
+    sb = np.array([sd[idx].mean() / g for idx in cc.band_slices()])
     return np.r_[mb, sb, mu.mean(), rssi[m].mean(), rssi[m].std()]
 
 
@@ -154,21 +134,32 @@ def main() -> int:
     F = np.asarray(feats)
     cond = np.array([r["cond"] for r in rows])
     isE = cond == "empty_room"
+    others = sorted(set(cond) - {"empty_room"})
+    other_name = others[0] if len(others) == 1 else "other"
     print(f"blocks used {len(rows)} of {len(sched)} (skipped {skipped})   "
           f"rows {len(amp)}   span {t_s[-1]:.1f} s")
+    print(f"contrast: empty_room vs {other_name}")
 
     # ---- paired comparison, cycle by cycle
-    print("\n== per-cycle paired difference (person - empty) in mean|H| ==")
+    print(f"\n== per-cycle paired difference ({other_name} - empty) in mean|H| ==")
     dif = []
     for c in range(1, max(int(r["block"]) for r in rows) // 2 + 1):
         try:
-            e = next(r for r in rows if r["block"] == 2 * c - 1)
-            p = next(r for r in rows if r["block"] == 2 * c)
+            b1 = next(r for r in rows if r["block"] == 2 * c - 1)
+            b2 = next(r for r in rows if r["block"] == 2 * c)
         except StopIteration:
+            continue
+        # The schedule may put either condition first. Always subtract empty
+        # from the other condition, so the sign means "other - empty".
+        if b1["cond"] == "empty_room" and b2["cond"] != "empty_room":
+            e, p = b1, b2
+        elif b2["cond"] == "empty_room" and b1["cond"] != "empty_room":
+            e, p = b2, b1
+        else:
             continue
         d = p["meanH"] - e["meanH"]
         dif.append(d)
-        print(f"  cycle {c:3d}  empty {e['meanH']:7.3f}  person {p['meanH']:7.3f}  "
+        print(f"  cycle {c:3d}  empty {e['meanH']:7.3f}  {other_name} {p['meanH']:7.3f}  "
               f"delta {d:+7.3f} dB-equiv {20*np.log10(p['meanH']/e['meanH']):+6.2f} dB")
     if dif:
         dif = np.asarray(dif)
@@ -182,13 +173,18 @@ def main() -> int:
             need = int(np.ceil(((1.96 + 0.84) / d_eff) ** 2)) if d_eff > 0 else 0
             print(f"      paired t-test: t={dif.mean()/se:.2f} on {len(dif)-1} df. "
                   f"At this effect size (d={d_eff:.2f}) ~{need} pairs are needed for 80% power.")
+            kpos = int((dif > 0).sum())
+            kk = min(kpos, len(dif) - kpos)
+            p_sign = 2 * sum(comb(len(dif), i) for i in range(kk + 1)) / 2 ** len(dif)
+            print(f"      sign test: {max(kpos, len(dif)-kpos)}/{len(dif)} same sign, "
+                  f"two-sided p={p_sign:.4f}")
 
     # ---- block-level separability
     E, P = F[isE], F[~isE]
     obs, k = max_auc(E, P)
     null = perm_null(E, P, rng)
     print(f"\n== block-level separability ==")
-    print(f"  empty blocks {len(E)}  person blocks {len(P)}")
+    print(f"  empty blocks {len(E)}  {other_name} blocks {len(P)}")
     print(f"  best feature {FEAT[k]:12s} AUC {obs:5.3f}  |AUC-0.5| {abs(obs-0.5):.3f}")
     print(f"  permutation null 95th pct             {null:.3f}  -> "
           f"{'ABOVE null' if abs(obs-0.5) > null else 'within null'}")
@@ -210,14 +206,35 @@ def main() -> int:
     gain = np.array([r["meanH"] for r in rows])
     nsd_a = np.asarray(nsd)
     print("\n== shape vs gain: is the perturbation structural? ==")
+    print(f"  valid subcarriers {cc.N_SUBCARRIERS} of 64 (null slots masked)")
     print(f"  shape correlation   empty-empty {np.mean(ee):.3f}   "
-          f"person-person {np.mean(pp):.3f}   across {np.mean(ep):.3f}")
+          f"{other_name}-{other_name} {np.mean(pp):.3f}   across {np.mean(ep):.3f}")
     print(f"  gain                        AUC {auc_1d(gain[isE], gain[~isE]):5.3f}")
     print(f"  gain-normalised variability AUC {auc_1d(nsd_a[isE], nsd_a[~isE]):5.3f}")
-    print("  A structural effect drops the across-condition correlation and lifts the")
-    print("  normalised AUC above ~0.7. If the correlation stays ~0.98 and the normalised")
-    print("  AUC stays near 0.5, the perturbation is frequency-flat gain and CSI is adding")
-    print("  nothing over RSSI at this geometry.")
+    by_block = {r["block"]: i for i, r in enumerate(rows)}
+    resid = []
+    for c in range(1, max(r["block"] for r in rows) // 2 + 1):
+        if 2 * c - 1 not in by_block or 2 * c not in by_block:
+            continue
+        i1, i2 = by_block[2 * c - 1], by_block[2 * c]
+        if rows[i1]["cond"] == "empty_room" and rows[i2]["cond"] != "empty_room":
+            ie, ip = i1, i2
+        elif rows[i2]["cond"] == "empty_room" and rows[i1]["cond"] != "empty_room":
+            ie, ip = i2, i1
+        else:
+            continue
+        r = 20 * np.log10(S[ip] / S[ie])
+        r -= r.mean()
+        resid.append(float(r.std()))
+    if resid:
+        print(f"  paired ratio residual sd     mean {np.mean(resid):.2f} dB  "
+              f"range {min(resid):.2f}..{max(resid):.2f} dB")
+    print("  A structural effect drops the across-condition correlation towards the")
+    print("  within-condition values and lifts the normalised AUC above ~0.7. If the")
+    print(f"  across-condition correlation matches empty-empty/{other_name}-{other_name} and the")
+    print("  normalised AUC stays near 0.5, the perturbation is a frequency-flat gain.")
+    print("  The residual sd is the subcarrier-to-subcarrier spread of the paired dB")
+    print("  change; a flat gain has residual sd ~0.")
 
     # ---- the null from inside the same recording
     idxE = np.where(isE)[0]
@@ -229,8 +246,8 @@ def main() -> int:
         print(f"  best feature {FEAT[k2]:12s} AUC {o2:5.3f}  |AUC-0.5| {abs(o2-0.5):.3f}"
               f"  null {n2:.3f} -> {'ABOVE null' if abs(o2-0.5) > n2 else 'within null'}")
         print("  Empty blocks should be indistinguishable from each other. If they are not,")
-        print("  the recording is drifting faster than the block length and the person")
-        print("  comparison cannot be trusted.")
+        print("  the recording is drifting faster than the block length and the")
+        print(f"  empty_room vs {other_name} comparison cannot be trusted.")
 
     return 0
 

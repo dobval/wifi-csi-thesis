@@ -8,6 +8,16 @@
 #   ./tools/record_session.sh --label person_out_of_zone --duration 300 \
 #       --distance-cm 260 --height-cm 88 --notes "subject seated, far corner"
 #
+# For a near-field run, record which position the subject actually used:
+#   --position-text "P1n (80 cm from the node)" --subject-distance-cm 80
+# The default cue text is P1 (120 cm from the node). The 260 cm is the
+# node-to-AP link, never the node-to-person distance.
+#
+# Object / furniture rearrangement test:
+#   --condition-b object_in_zone --notes "wooden chair, 45x45x90 cm"
+#   --subject-distance-cm 80 --position-text "P1n (80 cm from the node)"
+# The object type/size/material goes in --notes; the label stays object_in_zone.
+#
 # Rig handling is recorded per session and defaults to the committed protocol:
 #   --node-mount taped        how the node is held (taped|loose|stand|hand)
 #   --cable-break pc-end      where the USB is broken (pc-end|board)
@@ -20,7 +30,8 @@
 #
 # Labels (from the condition taxonomy; geometry-based, never inferred):
 #   empty_room                verified no humans/pets, scripted entry/exit
-#   person_in_zone_static     person at a marked floor position, still
+#   object_in_zone            a known object placed at the marked position, no person
+#   person_in_zone_static     person at a marked floor position, still (control)
 #   person_in_zone_moving     scripted walk-throughs
 #   person_out_of_zone        person present elsewhere in the room (hard negative)
 #   occupied_uncontrolled     soak/ambient only, occupancy unknown -> exploratory
@@ -32,9 +43,10 @@
 #   --condition-a empty_room          first block of each cycle (default)
 #   --condition-b person_in_zone_static   second block (default)
 # Pick the pair deliberately:
-#   empty_room <-> person_in_zone_static   primary L3 contrast, large effect
+#   empty_room <-> object_in_zone          primary L2 contrast (object, no person)
+#   empty_room <-> person_in_zone_moving   primary L1 contrast (motion)
+#   empty_room <-> person_in_zone_static   Control C1 (stationary person)
 #   empty_room <-> person_out_of_zone      hard negative, small effect
-#   empty_room <-> person_in_zone_moving   L1 motion, largest effect
 # Never mix three conditions in one schedule.
 #
 # Exit codes: 0 started/finished, 1 usage/config error, 2 capture already running.
@@ -47,13 +59,14 @@ SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 ROOT="$(dirname "$(dirname "$SELF")")"
 PYBIN=""
 
-usage() { sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,38p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 # ----------------------------------------------------------------- args
 LABEL=""; PLACEMENT="A"; DURATION=300; COUNTDOWN=15; COUNTDOWN_GIVEN=0
 ALTERNATE=0; CYCLES=0; GUARD=10
 COND_A="empty_room"; COND_B="person_in_zone_static"; AP_LABEL="ap_1"
 DIST_CM=""; HEIGHT_CM=""; SUBJECT=""; NOTES=""; PORT="/dev/ttyACM0"
+SUBJ_DIST_CM=""; POSITION_TEXT="P1 (120 cm from the node)"
 OUTDIR="$ROOT/data"; FOREGROUND=0; RESET=1; INNER_DIR=""
 MOUNT="taped"; CABLE="pc-end"
 
@@ -72,6 +85,8 @@ while [[ $# -gt 0 ]]; do
     --distance-cm)  DIST_CM="${2:?}"; shift 2 ;;
     --height-cm)    HEIGHT_CM="${2:?}"; shift 2 ;;
     --subject)      SUBJECT="${2:?}"; shift 2 ;;
+    --subject-distance-cm) SUBJ_DIST_CM="${2:?}"; shift 2 ;;
+    --position-text) POSITION_TEXT="${2:?}"; shift 2 ;;
     --notes)        NOTES="${2:?}"; shift 2 ;;
     --node-mount)   MOUNT="${2:?}"; shift 2 ;;
     --cable-break)  CABLE="${2:?}"; shift 2 ;;
@@ -112,8 +127,9 @@ fw_hash() {  local d="$HOME/esp/esp-csi"
 cond_text() {
   case "$1" in
     empty_room)            echo "out of the room, door closed, nobody else in" ;;
-    person_in_zone_static) echo "stand at P1 (marked mid-point of the AP-node line), stay still" ;;
-    person_in_zone_moving) echo "walk slowly along the node-AP line, past P1" ;;
+    object_in_zone)        echo "place the object at ${POSITION_TEXT}, then leave the room" ;;
+    person_in_zone_static) echo "stand at ${POSITION_TEXT}, stay still" ;;
+    person_in_zone_moving) echo "walk slowly along the node-AP line, past the marked position" ;;
     person_out_of_zone)    echo "sit on the sofa at P3 (off the AP-node line), stay still" ;;
     *)                     echo "follow condition $1" ;;
   esac
@@ -121,7 +137,7 @@ cond_text() {
 
 valid_cond() {
   case "$1" in
-    empty_room|person_in_zone_static|person_in_zone_moving|person_out_of_zone) return 0 ;;
+    empty_room|object_in_zone|person_in_zone_static|person_in_zone_moving|person_out_of_zone) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -262,10 +278,14 @@ RESET="$RESET"
 MOUNT="$MOUNT"
 CABLE="$CABLE"
 COUNTDOWN="$COUNTDOWN"
+SUBJ_DIST_CM="$SUBJ_DIST_CM"
+POSITION_TEXT="$POSITION_TEXT"
 AP_LABEL="$AP_LABEL"
 ALTERNATE="$ALTERNATE"
 CYCLES="$CYCLES"
 GUARD="$GUARD"
+COND_A="$COND_A"
+COND_B="$COND_B"
 EOF
 
 cat > "$DIR/session.md" <<EOF
@@ -280,6 +300,8 @@ cat > "$DIR/session.md" <<EOF
 | Exit countdown | ${COUNTDOWN} s (measurement starts at the first CSI row, ~5 s later) |
 | Node → AP distance | ${DIST_CM:-_} cm |
 | Node height (floor) | ${HEIGHT_CM:-_} cm |
+| Subject position | ${POSITION_TEXT} |
+| Subject distance from node | ${SUBJ_DIST_CM:-_} cm |
 | Node mount | \`$MOUNT\` |
 | USB cable broken at | \`$CABLE\` |
 | Subject | ${SUBJECT:-_} |

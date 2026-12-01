@@ -1,14 +1,57 @@
 # STATE
 
 ## Current milestone
-On-hardware bring-up complete (2026-11-24). ESP32-S3-DevKitC-1 N16R8 flashed with esp-csi
-`csi_recv_router` (router-ping mode) and verified streaming CSI at **~100 Hz** over the COM port.
-Flash layout corrected to 16 MB with a 4 MB factory app. Exploratory 6 h 23 m soak captured and
-audited (zero lost rows). Six labelled 300 s sessions recorded 2026-11-25 (3 empty, 3 person),
-including an interleaved empty → person → empty block.
-**Outcome: the session-level design is drift-limited** — two empty sessions separate as strongly
-as empty vs person. The unit of analysis must move inside a single recording. See
-`results/20261125_l3_probe/ANALYSIS.md`.
+**Ladder revised (2026-12-01).** The active ladder is **L1 human motion** and **L2
+object/furniture rearrangement** (`empty_room ↔ object_in_zone`). The old L3
+"stationary human vs empty room" is now **Control C1**, not a claim rung. L2 breathing and
+all video recordings are dropped. The ESP is a station, so the link is the **AP–ESP link**,
+not "between two APs".
+
+**Control C1 (stationary person).** Two 80 cm near-field alternating runs (2026-11-27,
+2026-11-28) give **10/10 negative cycles** across two days, sign test p = 0.002. The
+stable-regime effect is **~−1.1 dB**; the person at P1 (**120 cm from the node**) remains a
+negative (+0.8 dB, p = 0.23). The **260 cm is always the node↔AP link**, never the person
+distance. C1 shows the near-field detector responds to a large body; it does **not** show the
+detector is person-specific. That is exactly what L2 now tests.
+
+**L2 is measured (2026-12-01, frozen).** Four complete object sessions at P1n/P1:
+
+| session | object | position | effect (object − empty) | t (4 df) | sign |
+|---|---|---|---|---|---|
+| 1802 | wooden chair | 80 cm | **−1.57 dB** (sd 0.26) | t = −13.32, p = 0.0002 | 5/5 |
+| 1829 | paper bag | 80 cm | **+0.63 dB** (sd 0.39) | t = +3.66, p = 0.022 | 5/5 |
+| 1901 | metal bottle on chair | 80 cm | **+5.61 dB** (sd 0.68) | t = +18.48, p = 0.0001 | 5/5 |
+| 2002 | same wooden chair | 120 cm | **+7.31 dB** (sd 0.75) | t = +21.82, p < 0.0001 | 5/5 |
+
+**L2a (supported): within-session object placement/removal detection.** The empty baseline
+moved **~9 dB across the evening** (gain 23.0 → 14.1 dB; RSSI −37.3 → −45.6 dB), so an
+absolute threshold is not portable. A detector must be relative to a fresh empty baseline and
+sign-agnostic. The chair at 80 cm is comparable to C1 at 80 cm (−1.19 dB): the detector is an
+**environmental-change detector**, not person-specific.
+
+**L2b (not yet measured): rearrangement.** The current contrast is object vs empty, not
+object-at-A vs object-at-B. A true "rearrangement" claim needs the same object at two
+positions. The 2002 120 cm result is also baseline-confounded (empty-empty shape correlation
+0.274; pairwise values as low as −0.50), so treat it as provisional. Full note:
+`results/20261201_object_probe/ANALYSIS.md`.
+
+**L1 (not measured).** There are no motion captures in the frozen dataset. If L1 remains a
+claim rung, it is unsupported by data; either record it or move it to future work.
+
+A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
+real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
+zeros, which inflated the shape correlations and produced the too strong "frequency-flat, CSI
+adds nothing" claim. `tools/csi_common.py` now masks the null slots; the shape numbers in
+`results/20261126_alternating_probe/ANALYSIS.md` are superseded. The gain-level result and the
+drift warning stand. At 80 cm there is a measurable frequency-selective component on 11-27
+(across-condition shape distance 0.97 dB vs 0.53–0.58 dB drift), but it is not yet reliable and
+the 11-28 repeat has a 2.5 dB baseline step. RSSI still ties CSI gain. Full note:
+`results/20261128_detection_limits/ANALYSIS.md`.
+
+Earlier history: on-hardware bring-up complete (2026-11-24); 6 h 23 m soak audited (zero lost
+rows); six labelled 300 s sessions recorded 2026-11-25. The session-level design is
+drift-limited — two empty sessions separate as strongly as empty vs person — so the unit of
+analysis moved inside a single recording. See `results/20261125_l3_probe/ANALYSIS.md`.
 
 ## Rig geometry (placement A)
 | Item | Value |
@@ -17,7 +60,8 @@ as empty vs person. The unit of analysis must move inside a single recording. Se
 | Both antennas height | **88 cm** above floor |
 | Node | bare board, on-module PCB antenna, non-metal surface |
 | Mount | **taped down** — position committed for the whole soak |
-| In-zone position (P1) | **marked on the floor**, mid-point of the node–AP line; subject **stands** there (no chair) |
+| In-zone position (P1) | **~120 cm from the node** on the node–AP line (operator measurement; geometric mid-point 130 cm); **marked on the floor**, subject **stands** there (no chair) |
+| Near-field position (P1n) | **80 cm from the node** on the node–AP line; subject **stands**; used 2026-11-27 and 2026-11-28 |
 | Out-of-zone position (P3) | **on the sofa**, far side, well off the node–AP line; subject **sits** |
 | Cable handling | USB broken **at the PC end only**, never at the board |
 | Measured RSSI at this geometry | mean **−38.2 dBm** (range −32 … −52) |
@@ -29,12 +73,22 @@ Distance and height are measured floor-to-floor with a tape and must be re-measu
 are protocol, not preference: the PCB antenna is parasitically coupled to the USB
 cable, so breaking the cable at the board end changes the static channel.
 
-**Only three numbers are measured: 88 cm node height, 88 cm AP height, 260 cm
-AP ↔ node.** Everything else in `docs/layout.md` is a proportional sketch from the
-room planner and must not be used to derive distances. In particular the planner's
-"AP" and "ESP32" markers are text-label positions, offset so the words do not
-overlap the drawing — the 361 units between them is the distance between two
-labels, not between two objects.
+**P1 and P1n are different conditions.** P1 is **~120 cm from the node** (the
+geometric mid-point of the 260 cm link is 130 cm); P1n is 80 cm from the node.
+The 11-27 and 11-28 runs used P1n, but their auto-generated
+`session.md`/`cues.txt` still say "P1 (marked mid-point)". The per-session
+`PROVENANCE.md` files record the correction; `docs/layout.md` defines both.
+Never pool them. **The 260 cm is the node↔AP link, never the node↔person
+distance.**
+
+**The only distances used are tape/operator measurements: 88 cm node height,
+88 cm AP height, 260 cm node ↔ AP, 120 cm node → P1, and 80 cm node → P1n.**
+The 260 cm is the **link length**, not the person distance. Everything else in
+`docs/layout.md` is a proportional sketch from the room planner and must not be
+used to derive distances. In particular the planner's "AP" and "ESP32" markers
+are text-label positions, offset so the words do not overlap the drawing — the
+361 units between them is the distance between two labels, not between two
+objects.
 
 ## Pinned versions
 | Item | Pin | Location |
@@ -131,8 +185,9 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   bullets above (−29 / −28 dBm) was taken **untaped, without a log file**, at an
   unrecorded position. They are "instrument alive" checks, not measurements of a
   geometry. The only reading with committed geometry is the soak's **−38.2 dBm at
-  260 cm / 88 cm, taped**. The 9 dB gap between the two is **not** a distance
-  measurement and must not be reconciled, attributed, or plotted.
+  a 260 cm node↔AP link / 88 cm antenna height, taped**. The 9 dB gap between the
+  two is **not** a distance measurement and must not be reconciled, attributed,
+  or plotted.
 - **Labelled sessions, 2026-11-25** — six 300 s sessions in `data/` (3 × `empty_room`,
   3 × `person_out_of_zone`), including an interleaved empty → person → empty block
   (15:25 / 15:33 / 15:40). All 0 sequence gaps, 100 Hz, channel 6, RSSI −37…−38 dBm.
@@ -151,15 +206,48 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   between conditions, above the 1 dB RSSI quantisation), but at one session per condition it is
   **smaller than the drift between sessions**. This is a resolution limit of the session-level
   design, not evidence that the person is invisible.
+- **80 cm near-field repeats, 2026-11-27/28** — two complete alternating runs at P1n (80 cm).
+  Paired deltas (person − empty): 11-27 −1.19 dB (sd 0.78, t = −3.42, p = 0.027, 5/5);
+  11-28 −3.16 dB (sd 2.98, t = −2.37, p = 0.077, 5/5). Combined **10/10 negative, sign p = 0.002**.
+  11-28 has a ~2.5 dB baseline step between cycles 2 and 3; its stable cycles 3–5 give −1.02 dB,
+  matching 11-27. Excluding the two pre-step cycles, 8/8 negative, mean −1.13 dB, p = 0.0017.
+  **Correction:** the CSI buffer has 12 always-zero slots; all prior shape numbers included them.
+  With the 52 valid subcarriers masked, the across-condition shape distance at 80 cm is 0.97 dB
+  (11-27) vs 0.53–0.58 dB drift, so a structural component exists; the 11-28 shape is confounded
+  by the step. RSSI still ties CSI gain. Full note:
+  `results/20261128_detection_limits/ANALYSIS.md`.
 
 ## Known issues / deferred
+- **CSI slot layout: 64 reported, 52 real.** Slots 0 and 27–37 are always zero
+  (DC/guard/null). `tools/csi_common.py` masks them; every tool must use it. An
+  analysis that averages 64 slots dilutes the mean and inflates subcarrier-profile
+  correlations. This was the source of the withdrawn "frequency-flat" claim.
+- **11-28 has an unexplained 2.5 dB baseline step** between cycles 2 and 3, in both
+  conditions; rate/MCS/bandwidth/SGI/channel/noise are constant. Treat cycles 1–2
+  and 3–5 as different regimes until a stable-baseline repeat says otherwise.
+- **P1n provenance:** the 11-27/11-28 `session.md`/`cues.txt` say "mid-point" because
+  the template was stale. `PROVENANCE.md` in each folder records 80 cm. Future runs
+  must pass `--position-text` / `--subject-distance-cm` to `record_session.sh`.
+- **L2 cross-session baseline shift:** the four 2026-12-01 object sessions span a **~9 dB
+  empty-gain shift** (23.0 → 14.1 dB) and **~8 dB RSSI shift** (−37.3 → −45.6 dB). Within
+  each session the empty spread is ≤1.3 dB, so the shift is between sessions. The cause is
+  not logged (object left in the room? node/cable bumped? AP state?). Do not use an absolute
+  gain threshold across sessions.
+- **`data/20261201_2002` position label is wrong:** it says "P1n (120 cm)" but 120 cm is
+  **P1**; `PROVENANCE.md` records this. Its empty baseline is also shape-unstable
+  (empty-empty correlation 0.274; pairwise as low as −0.50), so the 120 cm result is
+  **provisional**.
+- **Schedule files are now tracked metadata.** `.gitignore` keeps `data/**/schedule.csv`
+  (machine-readable block boundaries) while still ignoring `csi.csv`. Older `capture.env`
+  files do not contain `COND_A`/`COND_B`; `record_session.sh` now writes them for future runs.
 - 8 MB octal PSRAM not enabled (`CONFIG_SPIRAM` unset). Not needed for CSI capture.
   Note: octal PSRAM occupies GPIO35–37 — never wire those.
 - CSI rows are **CRLF-terminated** (`]"` then `\r\n`), mean ~437 B, max 509 B. `csv.reader` handles
   this natively; a hand-rolled `split(',')` + `json.loads` parser must strip `\r` first.
-- RSSI at placement A is −38 dBm (260 cm). The mission needs 1–3 m; this is inside that band,
-  so placement A is usable — but the soak's 6.9 dB wander means a single RSSI reading proves
-  nothing about the geometry. Record distance by tape, not by RSSI.
+- RSSI at placement A is −38 dBm at the **260 cm node↔AP link**. The mission's person range
+  is 1–3 m; P1 (1.2 m from the node) is inside, P1n (0.8 m) is below. The soak's 6.9 dB wander
+  means a single RSSI reading proves nothing about the geometry. Record distance by tape, not
+  by RSSI.
 - Raw captures are ~150 MB/h. `data/**/*.csv|*.log` and `results/**/*.log` are gitignored
   (a 1 GB soak in git history is irreversible). The session dir carries `session.md` +
   `manifest.sha256`; raw files live on disk + external backup. Install `git-lfs` if raw data
@@ -196,53 +284,52 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   reason 15 is 4-way handshake timeout, i.e. **wrong PSK**. Check `CONFIG_EXAMPLE_WIFI_PASSWORD` first.
 
 ## Next action
-1. **Change the unit of analysis from session to within-recording.** The A/B/A block showed
-   that between-session drift (0.500 on two *empty* sessions) is as large as any occupancy
-   effect (0.450–0.487). Sessions cannot be the unit; drift must be common-mode.
-2. **Build the alternating-capture mode**: one continuous ≥10 min recording, condition switched
-   on a scripted schedule (e.g. 60 s out / 60 s in, repeated), with a timestamped event log in
-   the same clock domain as `local_timestamp`. Then windows are labelled by time, not by file,
-   and the null comes from held-out time blocks of the *same* recording.
-   **Status: implemented** — `record_session.sh --label alternating --alternate 60 --cycles 30`
-   writes `schedule.csv` + `cues.txt` and picks the countdown so that the phone-timer block
-   boundaries are exactly the transitions. `tools/probe_alt.py` slices by the unwrapped board
-   clock, reports per-cycle paired differences, a block-level AUC with a permutation null, and
-   a within-recording null (odd vs even empty blocks). Validated on synthetic data only; not yet
-   run on hardware.
-   **Phone cueing:** `tools/phone/record_remote.sh` (Termux) SSHes the launch command and then
-   cues the blocks with a full-screen terminal display (block number, what to do, countdown,
-   progress bar) and the ASCII bell. No Termux:API, so no vibration/TTS/torch: keep the phone in
-   hand with the screen on. It anchors the schedule to
-   the PC's `RECORDING` line rather than to the SSH call, so SSH latency and boot do not shift
-   the block boundaries. Dry-run tested; not yet used on a phone.
-   **Conditions:** both scripts take `--condition-a` / `--condition-b` (default
-   `empty_room` ↔ `person_in_zone_static`). Floor marks, zone geometry and per-condition
-   instructions are defined once in `docs/layout.md`. The pair must be chosen deliberately:
-   in-zone static is the primary L3 contrast (blocks the Fresnel ellipsoid, large effect);
-   out-of-zone is the hard negative (reflections only, small effect); moving is L1. Never put
-   three conditions in one schedule. An `EXIT` trap stops the PC capture if the cue loop dies,
-   because an unguided alternating capture has no valid labels.
-3. Record ≥2 such recordings on ≥2 days before any classifier work.
-4. Port the example into `firmware/` (carry over `partitions.csv` + flash size 16 MB); record firmware
-   build hash per session.
-5. ~~Build the host-side capture script~~ — done and validated on hardware.
-6. Treat placement A as committed only as of the soak. The −29 dBm bring-up reading is
+1. **Freeze L2a.** The four object sessions are complete, integrity-checked and analysed. Do
+   not collect more of the same object-vs-empty data; the marginal value is low and the ~9 dB
+   baseline shift is not fixed by more sessions.
+2. **Decide whether the "rearrangement" wording is required.** The frozen data supports
+   **object placement/removal detection**, not object-A vs object-B. If the thesis claim is
+   literally "rearrangement", record one A↔B session before the final freeze: same object at
+   P1n vs P1, 5 cycles × 90 s, 20 s guard, empty baseline before/after.
+3. **Decide whether L1 motion is in scope.** There are no motion captures. If L1 remains a
+   claim rung, record `empty_room ↔ person_in_zone_moving`, 10 cycles × 60 s, at P1 and P1n;
+   otherwise move L1 to future work and say so.
+4. **Standalone device** (operator priority, and a prerequisite for TinyML): follow
+   `docs/standalone_device.md` — ESP32-S3 + microSD (SPI) + powerbank / phone charger, logging
+   raw CSI and a feature stream, with an RTC/NTP clock sidecar. Re-tape and re-record the empty
+   baseline after the PC cable is replaced: the PCB antenna is coupled to the USB cable, so this
+   is a rig change.
+5. **TinyML after the data, not before.** L2 does not need a learned model: a relative
+   gain/shape threshold is enough, and the hard part is baseline calibration. The TinyML case
+   is L1 motion (2 s window, variance + 0.5–5 Hz power). Feature vector < 1 KB, int8 model
+   < 10 KB, inference < 1 ms.
+6. **Visualisation (optional polish, define early).** A measured sensitivity map is the
+   defensible "field" figure: scan a grid of positions, compute Δgain/shape per point, interpolate
+   over the floor plan, and mark the Fresnel zone and P1/P1n. A true CFD/FDTD simulation is
+   illustrative only; do not let it become a core deliverable.
+7. **Protocol hygiene.** Every session must record subject/object position and node→position
+   distance; `record_session.sh` now accepts `--position-text` and `--subject-distance-cm` and
+   writes `COND_A`/`COND_B` into `capture.env`. `schedule.csv` is now tracked metadata. Log
+   door/window state, AP uptime and where the object is during empty blocks.
+8. Treat placement A as committed only as of the soak. The −29 dBm bring-up reading is
    unciteable (untaped, unlogged); do not "reconcile" it with −38.2 dBm. If the rig is
    moved, re-tape, re-measure, and re-record the baseline.
 
-## Pending decision — label taxonomy
-Proposed by operator: `static_person_between_APs`, `fidgeting_person_between_APs`,
-`no_people_between_APs`, `person_in_zone_static`, `person_in_zone_moving`,
-`person_out_of_zone`. Assistant position: labels must describe **ground-truth geometry and
-occupancy**, never the link corridor or what the sensor sees. `no_people_between_APs` is
-ambiguous (a person 2 m off-axis still perturbs the channel) and should be replaced by
-`empty_room` (verified no humans/pets) vs `person_out_of_zone` (present, outside the marked
-zone). **Empirically:** `person_out_of_zone` and `empty_room` differ in mean amplitude by 0.4–0.8 dB,
-but the sign is not consistent across sessions, so the case for keeping them separate rests on
-the physical argument (a body perturbs reflected paths regardless of LOS) and on the fact that
-they are different ground-truth states — **not** on a separability claim. Merging them would put
-two physically different situations into the negative class. `fidgeting` should be a note in
-`session.md`, not a class.
+## Label taxonomy (settled 2026-12-01)
+The active labels are:
+
+- `empty_room` — verified no humans/pets, door closed.
+- `object_in_zone` — a known object at the marked position (P1 or P1n), no person in the room.
+- `person_in_zone_static` — person standing at the marked position (Control C1).
+- `person_in_zone_moving` — scripted walk-throughs (L1).
+- `person_out_of_zone` — person present on the sofa at P3, off the link (hard negative).
+
+Labels describe **ground-truth geometry and occupancy**, never the link corridor or what the
+sensor sees. The object type, size, material and orientation go in `--notes` / `session.md`;
+they are attributes, not classes. `fidgeting` is a note, not a class. The earlier proposals
+(`static_person_between_APs`, `no_people_between_APs`) are retired: they describe the link
+corridor, not the world, and `no_people_between_APs` is ambiguous because an off-axis person
+still perturbs the channel.
 
 ## Blockers
 None.
