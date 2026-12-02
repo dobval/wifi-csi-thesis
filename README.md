@@ -32,7 +32,7 @@ erases nothing below it.
 
 | Rung | Claim | Status |
 |---|---|---|
-| **L1** | Detect human motion (walk-through) | not started — the pipeline is validated, no motion captures yet |
+| **L1** | Detect human motion in the room | **detected** in one 1200 s session: 10/10 cycles, p < 1e−5 on gain-normalised temporal sd and 0.1–5 Hz band power; mean gain is weak. Protocol is a P1↔far-corner shuttle, not a steady walk-through. |
 | **L2** | Detect an object placed on the AP–ESP link (`empty_room ↔ object_in_zone`) | **within-session detection positive** in 4/4 object sessions, 5/5 cycles each, p ≤ 0.022; effect 0.6–7.3 dB. The empty baseline shifts ~9 dB between sessions, so an absolute threshold is not portable. Rearrangement (object A vs object B) is not yet tested. |
 
 **Control C1 — stationary person vs empty room.** With the node 260 cm from the
@@ -59,6 +59,14 @@ to a fresh empty baseline. The chair at 80 cm is comparable to the stationary
 person at 80 cm (−1.19 dB): L2 is **environmental-change detection**, not
 person-specific detection. Full note:
 `results/20261201_object_probe/ANALYSIS.md`.
+
+**L1 motion result (2026-12-02).** One 1200 s capture, 10 cycles. The person
+moved through P1 and back to the farthest corner at ~10 s intervals. Motion
+separates from empty **10/10 cycles** on gain-normalised temporal sd
+(+0.042, t = 16.47), 0.5–5 Hz band power (+0.043, t = 11.04), and 0.1–0.5 Hz
+band power (+0.065, t = 15.04), all p < 1e−5. Mean gain moves only −0.155 dB
+(9/10). A **10 s sliding window** is enough for perfect separation; 2 s is not.
+Full note: `results/20261202_l1_motion/ANALYSIS.md`.
 
 > **Correction (2026-11-28).** The CSI buffer reports 64 slots but only **52 are
 > real subcarriers** (slots 0 and 27–37 are always zero). Earlier analyses
@@ -88,11 +96,13 @@ person-specific detection. Full note:
    the null-subcarrier bug, and the TinyML evaluation
 4. `results/20261201_object_probe/ANALYSIS.md` — the four L2 object sessions
    and the cross-session baseline limit
-5. `results/20261126_alternating_probe/ANALYSIS.md` — the first alternating runs
+5. `results/20261202_l1_motion/ANALYSIS.md` — the L1 motion result and the
+   10 s window constraint; figures in `results/figures/`
+6. `results/20261126_alternating_probe/ANALYSIS.md` — the first alternating runs
    (read the correction banner first)
-6. `docs/layout.md` — the room, the floor marks (P1 and P1n), and which numbers
+7. `docs/layout.md` — the room, the floor marks (P1 and P1n), and which numbers
    are measured
-7. `docs/object_test.md` — the L2 object/furniture test, step by step
+8. `docs/object_test.md` — the L2 object/furniture test, step by step
 
 ## What is deliberately not in git
 
@@ -153,6 +163,8 @@ the same condition, position, distance and notes arguments.
 ```bash
 python3 tools/index_sessions.py                 # refresh sessions/INDEX.md
 python3 tools/probe_alt.py data/<session>       # paired deltas, shape-vs-gain
+python3 tools/probe_motion.py data/<session>    # L1 nsd + 0.1-5 Hz band power
+python3 tools/plot_results.py                   # regenerate results/figures/
 ```
 
 ## Tools
@@ -162,7 +174,9 @@ python3 tools/probe_alt.py data/<session>       # paired deltas, shape-vs-gain
 | `record_session.sh` | start a labelled capture; writes protocol + stats + manifest |
 | `capture_serial.py` | serial → file worker, called by the above; verbatim bytes |
 | `phone/record_remote.sh` | Termux: launch over SSH and cue the blocks on screen |
-| `probe_alt.py` | analyse **one** alternating recording (the main tool) |
+| `probe_alt.py` | analyse **one** alternating recording (gain/shape) |
+| `probe_motion.py` | L1 motion features: `nsd`, 0.5–5 Hz and 0.1–0.5 Hz band power |
+| `plot_results.py` | generate the figures in `results/figures/` |
 | `probe_l3.py` | compare **two separate** sessions — legacy two-session comparison |
 | `report_limits.py` | per-block and per-cycle detection-limit tables (CSV) |
 | `csi_common.py` | shared loader and the 52-of-64 valid-subcarrier mask |

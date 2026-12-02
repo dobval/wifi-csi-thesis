@@ -148,8 +148,9 @@ If the data are frozen now:
 1. Word L2 as **object placement/removal detection** (L2a), not rearrangement.
 2. Report the **~9 dB cross-session baseline shift** as the main limitation.
 3. Report the chair/person equivalence as the **not-person-specific** result.
-4. Keep L1 motion as **future work** unless motion captures exist; there are
-   none in the frozen dataset.
+4. L1 motion is now measured (2026-12-02); see
+   `results/20261202_l1_motion/ANALYSIS.md`. It is a separate, person-specific
+   result, not a replacement for the L2 object claim.
 
 If one more capture is possible before the freeze:
 
@@ -158,8 +159,8 @@ If one more capture is possible before the freeze:
 2. **Stable-baseline repeat:** empty baseline before and after each object run;
    verify the empty gain returns to the same value; record where the object is
    during empty blocks (out of the room, not just outside the zone).
-3. **L1 motion:** one session at P1 and one at P1n, 10 cycles × 60 s. Without
-   it, L1 is unsupported.
+3. **Optional second L1 session** at P1n or with a standardised walk-through.
+   The P1 shuttle is already measured (2026-12-02), so L1 is supported.
 
 For the standalone/TinyML chapter, L2 does **not** need a learned model: a
 relative gain/shape threshold is enough. The hard part is the baseline

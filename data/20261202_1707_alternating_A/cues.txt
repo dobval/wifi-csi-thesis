@@ -1,0 +1,31 @@
+ALTERNATING SCHEDULE — 10 cycles x 60s per block (1200s)
+
+Contrast: person_in_zone_moving  <->  empty_room
+
+Start the phone timer the instant you press Enter. The measurement begins
+55s + ~5s boot after that, i.e. at phone time ~60s, so:
+  - block boundaries are phone readings 120s, 180s, ...
+  - the first 20s and last 20s of each block are discarded as transition
+  - floor marks and posture: docs/layout.md
+
+block  condition                ready by   what to do
+1      person_in_zone_moving    60s        walk slowly along the node-AP line, past the marked position
+2      empty_room               120s       out of the room, door closed, nobody else in
+3      person_in_zone_moving    180s       walk slowly along the node-AP line, past the marked position
+4      empty_room               240s       out of the room, door closed, nobody else in
+5      person_in_zone_moving    300s       walk slowly along the node-AP line, past the marked position
+6      empty_room               360s       out of the room, door closed, nobody else in
+7      person_in_zone_moving    420s       walk slowly along the node-AP line, past the marked position
+8      empty_room               480s       out of the room, door closed, nobody else in
+9      person_in_zone_moving    540s       walk slowly along the node-AP line, past the marked position
+10     empty_room               600s       out of the room, door closed, nobody else in
+11     person_in_zone_moving    660s       walk slowly along the node-AP line, past the marked position
+12     empty_room               720s       out of the room, door closed, nobody else in
+13     person_in_zone_moving    780s       walk slowly along the node-AP line, past the marked position
+14     empty_room               840s       out of the room, door closed, nobody else in
+15     person_in_zone_moving    900s       walk slowly along the node-AP line, past the marked position
+16     empty_room               960s       out of the room, door closed, nobody else in
+17     person_in_zone_moving    1020s      walk slowly along the node-AP line, past the marked position
+18     empty_room               1080s      out of the room, door closed, nobody else in
+19     person_in_zone_moving    1140s      walk slowly along the node-AP line, past the marked position
+20     empty_room               1200s      out of the room, door closed, nobody else in

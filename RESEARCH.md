@@ -21,7 +21,7 @@ deliverable; failure at the higher rung erases nothing below it.
 
 | Rung | Claim | Evidence status (memo) | Role in thesis |
 |---|---|---|---|
-| L1 | Detect human motion (walk-through) in the room | Mature in the literature; esp-csi ships a motion/presence demo | Primary positive deliverable; person-specific |
+| L1 | Detect human motion in the room | **Detected** in one 1200 s session: 10/10 cycles, p < 1e−5 on gain-normalised temporal sd and 0.1–5 Hz band power; mean gain is weak. The protocol is a P1↔far-corner shuttle, not a steady walk-through | Primary positive deliverable; person-specific |
 | L2 | Detect an object placed on the AP–ESP link | **Within-session detection positive** in 4/4 object sessions (5/5 cycles each, p ≤ 0.022; 0.6–7.3 dB). The empty baseline shifts ~9 dB between sessions, so an absolute threshold is not portable. Rearrangement (object A vs object B) is not yet tested | Thesis centerpiece: environmental change detection, not person-specific |
 
 **Control C1 — stationary person vs empty room.** With the node 260 cm from the
@@ -39,6 +39,13 @@ across the evening, so L2a is a **within-session** object-placement detection;
 absolute thresholds are not portable. The chair at 80 cm is comparable to C1 at
 80 cm, which is the not-person-specific result. A true rearrangement test
 (object A vs object B) is still needed for the "rearrangement" wording.
+
+**L1 result (2026-12-02).** One 1200 s capture, 10 cycles. Motion vs empty is
+10/10 on gain-normalised temporal sd (+0.042, t = 16.47), 0.5–5 Hz band power
+(+0.043, t = 11.04), and 0.1–0.5 Hz band power (+0.065, t = 15.04), all
+p < 1e−5. Mean gain is weak (−0.155 dB, 9/10). A 10 s sliding window is enough
+for perfect separation; 2 s is not. The protocol is a P1↔far-corner shuttle,
+not a steady walk-through; a standardised walk-through is optional.
 
 **Worst case, by design.** If L2 comes back negative, the thesis still holds:
 L1 lands as a positive result, C1 characterises the near-field detector, and L2

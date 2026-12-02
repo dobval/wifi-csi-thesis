@@ -114,10 +114,11 @@ paired-block design; decide before the campaign.
    moves, the cable/powerbank is part of the channel — say so.
 3. On-device features: log the 1 Hz feature stream next to the raw CSI; verify
    the PC and on-chip features agree.
-4. L1 detector: 2 s window, variance + 0.5–5 Hz power, threshold or tiny model;
+4. L1 detector: 10 s window, variance + 0.5–5 Hz power, threshold; a 2 s
+   window is too weak (|AUC−0.5| 0.31 vs 0.50 at 10 s);
    report false alarms on an empty room.
 5. L2 is a relative gain/shape threshold, not a learned model; L1 motion is the
-   TinyML target once motion captures exist.
+   TinyML target (the 2026-12-02 capture is the training/validation base).
 
 ## 8. Risks
 

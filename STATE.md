@@ -35,8 +35,20 @@ positions. The 2002 120 cm result is also baseline-confounded (empty-empty shape
 0.274; pairwise values as low as −0.50), so treat it as provisional. Full note:
 `results/20261201_object_probe/ANALYSIS.md`.
 
-**L1 (not measured).** There are no motion captures in the frozen dataset. If L1 remains a
-claim rung, it is unsupported by data; either record it or move it to future work.
+**L1 is measured (2026-12-02, frozen).** One complete 1200 s motion session, 10 cycles:
+`person_in_zone_moving` (person shuttles through P1 and back to the farthest corner at ~10 s
+intervals) vs `empty_room`. Motion separates 10/10 cycles on all dynamic features:
+
+| feature | motion − empty | t (9 df) | sign |
+|---|---|---|---|
+| gain-normalised temporal sd | **+0.0416** | t = +16.47, p < 1e−5 | 10/10 |
+| 0.5–5 Hz band power | **+0.0431** | t = +11.04, p < 1e−5 | 10/10 |
+| 0.1–0.5 Hz band power | **+0.0647** | t = +15.04, p < 1e−5 | 10/10 |
+| mean gain | −0.155 dB | t = −4.74, p = 0.0011 | 9/10 |
+
+A **10 s sliding window** is enough for perfect separation; 2 s is weak (|AUC−0.5| 0.31 vs
+0.50). The protocol is a shuttle, not a steady walk-through; a standardised walk-through is
+optional. Full note: `results/20261202_l1_motion/ANALYSIS.md`; figures in `results/figures/`.
 
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
 real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
@@ -233,6 +245,10 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   each session the empty spread is ≤1.3 dB, so the shift is between sessions. The cause is
   not logged (object left in the room? node/cable bumped? AP state?). Do not use an absolute
   gain threshold across sessions.
+- **L1 protocol caveat:** the motion session is a P1↔far-corner shuttle at ~10 s intervals,
+  not a standardised walk-through. The result supports "a person is moving in the room"; it
+  does not support gait/direction claims. A 2 s window is too short for a simple threshold
+  (|AUC−0.5| 0.31); use 10 s, or 5 s with a small model.
 - **`data/20261201_2002` position label is wrong:** it says "P1n (120 cm)" but 120 cm is
   **P1**; `PROVENANCE.md` records this. Its empty baseline is also shape-unstable
   (empty-empty correlation 0.274; pairwise as low as −0.50), so the 120 cm result is
@@ -284,34 +300,28 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   reason 15 is 4-way handshake timeout, i.e. **wrong PSK**. Check `CONFIG_EXAMPLE_WIFI_PASSWORD` first.
 
 ## Next action
-1. **Freeze L2a.** The four object sessions are complete, integrity-checked and analysed. Do
-   not collect more of the same object-vs-empty data; the marginal value is low and the ~9 dB
-   baseline shift is not fixed by more sessions.
-2. **Decide whether the "rearrangement" wording is required.** The frozen data supports
-   **object placement/removal detection**, not object-A vs object-B. If the thesis claim is
-   literally "rearrangement", record one A↔B session before the final freeze: same object at
-   P1n vs P1, 5 cycles × 90 s, 20 s guard, empty baseline before/after.
-3. **Decide whether L1 motion is in scope.** There are no motion captures. If L1 remains a
-   claim rung, record `empty_room ↔ person_in_zone_moving`, 10 cycles × 60 s, at P1 and P1n;
-   otherwise move L1 to future work and say so.
-4. **Standalone device** (operator priority, and a prerequisite for TinyML): follow
-   `docs/standalone_device.md` — ESP32-S3 + microSD (SPI) + powerbank / phone charger, logging
-   raw CSI and a feature stream, with an RTC/NTP clock sidecar. Re-tape and re-record the empty
-   baseline after the PC cable is replaced: the PCB antenna is coupled to the USB cable, so this
-   is a rig change.
-5. **TinyML after the data, not before.** L2 does not need a learned model: a relative
-   gain/shape threshold is enough, and the hard part is baseline calibration. The TinyML case
-   is L1 motion (2 s window, variance + 0.5–5 Hz power). Feature vector < 1 KB, int8 model
-   < 10 KB, inference < 1 ms.
-6. **Visualisation (optional polish, define early).** A measured sensitivity map is the
-   defensible "field" figure: scan a grid of positions, compute Δgain/shape per point, interpolate
-   over the floor plan, and mark the Fresnel zone and P1/P1n. A true CFD/FDTD simulation is
-   illustrative only; do not let it become a core deliverable.
-7. **Protocol hygiene.** Every session must record subject/object position and node→position
-   distance; `record_session.sh` now accepts `--position-text` and `--subject-distance-cm` and
-   writes `COND_A`/`COND_B` into `capture.env`. `schedule.csv` is now tracked metadata. Log
-   door/window state, AP uptime and where the object is during empty blocks.
-8. Treat placement A as committed only as of the soak. The −29 dBm bring-up reading is
+1. **Standalone device is the priority.** Follow `docs/standalone_device.md`. This needs
+   operator decisions and physical actions: the microSD module and wiring, the powerbank /
+   phone charger, where the SD module sits relative to the PCB antenna, whether to log raw CSI
+   + features or features only, whether an RTC is available (or SNTP), and whether on-device
+   inference is required in the first build. Re-tape and re-record the empty baseline after the
+   PC cable is replaced: the PCB antenna is coupled to the USB cable, so this is a rig change.
+2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
+   same object-vs-empty data. The stable-baseline repeat is deferred to the standalone rig.
+3. **Optional, only if the wording needs it:** one A↔B rearrangement session (same object at
+   P1n vs P1) and/or one standardised walk-through. Neither is required for L1/L2a as written.
+4. **TinyML:** L1 is the target. A 10 s window gives perfect separation with a threshold; a
+   5 s window needs a small model. Feature vector < 1 KB, int8 model < 10 KB, inference
+   < 1 ms. L2 is a relative gain/shape threshold, not a learned model.
+5. **Visualisation is done for the frozen data.** `tools/plot_results.py` generates the
+   motion-excess field, waterfall, feature bars, window-length curve, spectrum, L2 summary and
+   sensitivity schematic in `results/figures/`. A true spatial scan would need a grid capture;
+   it is optional and would be a separate physical session.
+6. **Protocol hygiene.** Every session must record subject/object position and node→position
+   distance; `record_session.sh` writes `COND_A`/`COND_B` into `capture.env`. `schedule.csv` is
+   tracked metadata. Log door/window state, AP uptime and where the object is during empty
+   blocks.
+7. Treat placement A as committed only as of the soak. The −29 dBm bring-up reading is
    unciteable (untaped, unlogged); do not "reconcile" it with −38.2 dBm. If the rig is
    moved, re-tape, re-measure, and re-record the baseline.
 
