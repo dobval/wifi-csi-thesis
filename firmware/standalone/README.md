@@ -70,7 +70,8 @@ On the SD card, one folder per boot is not created; the files share a timestamp:
 | `meta_<epoch>.txt` | firmware, pin map, start time, struct size |
 
 If SNTP is not synced, `unix_s` is 0 and the board timer is the only clock; the
-`meta` file records the start time.
+filename tag is a random boot tag (so boots do not overwrite each other), and
+the `meta` file records the boot tag and start time.
 
 ## Raw record layout (`csi_record_t`, packed, 286 B)
 

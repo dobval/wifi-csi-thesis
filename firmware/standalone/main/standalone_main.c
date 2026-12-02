@@ -24,6 +24,7 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
+#include "esp_random.h"
 #include "esp_sntp.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
@@ -260,7 +261,9 @@ static esp_err_t open_files(void)
 {
     s_epoch = time(NULL);
     if (s_epoch < 1700000000) {
-        s_epoch = 0;
+        // No SNTP: use a random boot tag so files from different boots do not
+        // collide. unix_s in the feature/clock CSVs stays 0.
+        s_epoch = (time_t)(esp_random() & 0x7fffffff);
     }
 
     char path[96];
