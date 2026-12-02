@@ -38,3 +38,15 @@ idf.py -p /dev/ttyACM0 -b 921600 flash
 `tools/record_session.sh` records the esp-csi build hash into every `session.md`,
 so each capture is traceable to a firmware revision. If the hash ends in `-dirty`,
 the firmware was modified after the commit and the session is not comparable.
+
+## Standalone logger (2026-12-02)
+
+`firmware/standalone/` is a separate, compiling project for the no-PC build:
+ESP32-S3 + microSD (SPI2 on GPIO10–13) + SNTP, logging raw CSI and a 1 Hz
+feature stream. It is based on the same esp-csi callback and gain compensation.
+See `firmware/standalone/README.md` for the verified pin map, wiring notes,
+file formats and bring-up checklist.
+
+It has **not been flashed** yet. The PC-powered `csi_recv_router` build remains
+the known-good reference; the standalone build is a new rig and needs a fresh
+empty baseline after the powerbank/SD wiring is in place.

@@ -20,19 +20,25 @@ re-measure and re-record the empty baseline.
 | DS3231 RTC (optional) | wall-clock timestamps without NTP |
 | USB power meter | measure the real average current before quoting a battery life |
 
-## 2. Candidate pin plan
+## 2. Verified pin plan
 
-Verify against the DevKitC-1 schematic before soldering. Avoid the straps
-(GPIO0/3/45/46), the native USB (GPIO19/20), UART0 (GPIO43/44) and the octal
-PSRAM (GPIO35–37).
+Checked against the ESP32-S3-DevKitC-1 header tables (J1). GPIO10–13 are
+exposed and free; they are the FSPI/SPI2 pins. Avoid the straps
+(GPIO0/3/45/46), the native USB (GPIO19/20), UART0 (GPIO43/44), the octal
+PSRAM/flash (GPIO35–37) and the RGB LED (GPIO38 or 48, revision dependent).
 
-| Signal | GPIO | Note |
-|---|---|---|
-| SD SCK | 12 | SPI2 |
-| SD MOSI | 11 | |
-| SD MISO | 13 | |
-| SD CS | 10 | |
-| RTC SDA/SCL | 8/9 | optional, I2C |
+| Signal | GPIO | J1 pin | Note |
+|---|---|---|---|
+| SD CS | 10 | 16 | |
+| SD MOSI | 11 | 17 | FSPID |
+| SD SCK | 12 | 18 | FSPICLK |
+| SD MISO | 13 | 19 | FSPIQ |
+| 3V3 | — | 1/2 | 3.3 V SD breakout |
+| GND | — | 22 | |
+| RTC SDA/SCL | 8/9 | 12/15 | optional, I2C; not used with SNTP |
+
+The compiling project is in `firmware/standalone/` (`idf.py build` succeeds
+against the pinned ESP-IDF v5.3.6). It logs raw CSI plus a 1 Hz feature stream.
 
 Keep the SD breakout and its wires **out of the antenna near field**. A card
 socket next to the PCB antenna is a new reflector; mount it below or behind the

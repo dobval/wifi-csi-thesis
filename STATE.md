@@ -50,6 +50,13 @@ A **10 s sliding window** is enough for perfect separation; 2 s is weak (|AUC−
 0.50). The protocol is a shuttle, not a steady walk-through; a standardised walk-through is
 optional. Full note: `results/20261202_l1_motion/ANALYSIS.md`; figures in `results/figures/`.
 
+**Standalone logger scaffold builds (2026-12-02).** `firmware/standalone/` is a
+separate project: SD on SPI2 (GPIO10–13, verified against the DevKitC-1 header
+tables), raw CSI + 1 Hz features + clock, SNTP. `idf.py build` succeeds against
+the pinned IDF v5.3.6. It has **not been flashed**; physical wiring and Wi-Fi
+credentials are the operator's next action. The powerbank/SD wiring is a new rig
+and needs a fresh empty baseline.
+
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
 real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
 zeros, which inflated the shape correlations and produced the too strong "frequency-flat, CSI
@@ -300,12 +307,12 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   reason 15 is 4-way handshake timeout, i.e. **wrong PSK**. Check `CONFIG_EXAMPLE_WIFI_PASSWORD` first.
 
 ## Next action
-1. **Standalone device is the priority.** Follow `docs/standalone_device.md`. This needs
-   operator decisions and physical actions: the microSD module and wiring, the powerbank /
-   phone charger, where the SD module sits relative to the PCB antenna, whether to log raw CSI
-   + features or features only, whether an RTC is available (or SNTP), and whether on-device
-   inference is required in the first build. Re-tape and re-record the empty baseline after the
-   PC cable is replaced: the PCB antenna is coupled to the USB cable, so this is a rig change.
+1. **Standalone device is the priority; the scaffold is built.** Operator action:
+   wire a 3.3 V microSD breakout to J1 as in `firmware/standalone/README.md`
+   (CS 10, MOSI 11, SCK 12, MISO 13, 3V3, GND; 100 nF + 10 µF decoupling; 10 kΩ
+   CS pull-up), set the Wi-Fi SSID/password in `idf.py menuconfig`, flash, and
+   run a 10 min validation. Re-tape and re-record the empty baseline: the
+   powerbank/SD wiring is a new rig. Then add the 10 s L1 threshold.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
    same object-vs-empty data. The stable-baseline repeat is deferred to the standalone rig.
 3. **Optional, only if the wording needs it:** one A↔B rearrangement session (same object at

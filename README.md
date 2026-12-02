@@ -177,6 +177,7 @@ python3 tools/plot_results.py                   # regenerate results/figures/
 | `probe_alt.py` | analyse **one** alternating recording (gain/shape) |
 | `probe_motion.py` | L1 motion features: `nsd`, 0.5–5 Hz and 0.1–0.5 Hz band power |
 | `plot_results.py` | generate the figures in `results/figures/` |
+| `parse_standalone.py` | convert the standalone `csi_<epoch>.bin` to the PC CSV format |
 | `probe_l3.py` | compare **two separate** sessions — legacy two-session comparison |
 | `report_limits.py` | per-block and per-cycle detection-limit tables (CSV) |
 | `csi_common.py` | shared loader and the 52-of-64 valid-subcarrier mask |
