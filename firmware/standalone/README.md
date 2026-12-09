@@ -36,10 +36,11 @@ GPIO35/36/37 (octal PSRAM/flash), GPIO38/48 (RGB LED; board revision dependent).
 - Keep the SD breakout and wires **away from the PCB antenna** (the antenna is at
   the end of the module). Mount the breakout below/behind the board, not on top
   of the antenna. This is a new reflector; re-baseline.
-- Keep SPI wires short (<10 cm). Start at **4 MHz** (`SD_FREQ_KHZ 4000`) for
-  the first bring-up while the socket has no local decoupling. Raise to
-  **10 MHz** after the 100 nF + 10 µF are fitted and a 10 min run is clean.
-  44 KB/s needs far less than either speed, so reliability wins.
+- Keep SPI wires short (<10 cm). **4 MHz is the operating point**
+  (`SD_FREQ_KHZ 4000`): the stream needs ~29 KB/s, while 4 MHz SPI provides
+  roughly 250 KB/s. Raising to **10 MHz** is optional and only worth trying
+  with the 100 nF + 10 µF fitted; without them it reduces signal margin for no
+  useful gain.
 - Use a **16–32 GB FAT32** card. The 512 GB SDXC card used for the first
   attempts was defective (mounted, then locked up on writes); the firmware does
   not format on mount failure.
@@ -163,8 +164,9 @@ Verified soak (tag `1796846684`, ~6.7 min; see
 The SD socket voltage is monitored through a 10 kΩ/10 kΩ divider into GPIO4
 (ADC1_CH3); the firmware logs the doubled ADC reading in mV. Nominal is
 ~3.22 V, with brief dips to 2.66–3.0 V during card writes. The 16 GB card
-tolerates them, but **decoupling (100 nF + 10 µF) is still not fitted**, so
-stay at 4 MHz until it is; a 10 MHz repeat is the next optimisation.
+tolerates them, but **decoupling (100 nF + 10 µF) is still not fitted**. Keep
+**4 MHz as the operating point**: it already gives clean 100 Hz data, and a
+10 MHz retry is optional only if that changes.
 
 After copying the SD files to the PC:
 
@@ -182,7 +184,8 @@ rows and non-finite values. `gaps=0` and `non-finite rows=0` is the pass.
 - [x] Card is FAT32 and mounts; `sdmmc_card_print_info` shows the card.
 - [x] 400 s capture has `seq` contiguous in the raw file (40,423 records, 0 gaps).
 - [x] `feat_*.csv` has one row per second and finite values.
-- [ ] Fit 100 nF + 10 µF at the socket; repeat at 10 MHz.
+- [ ] Optional: fit 100 nF + 10 µF and try 10 MHz only if 4 MHz becomes
+      unreliable. 4 MHz is the planned operating clock.
 - [ ] Run on the powerbank (no PC), re-tape, and record a fresh empty baseline.
 - [ ] Compare the standalone empty gain with the PC-powered baseline; if it
       moved, the cable/powerbank/SD module is part of the channel. Say so.

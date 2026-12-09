@@ -68,7 +68,9 @@ still worth removing with 100 nF + 10 µF at the socket before trying 10 MHz.
 
 ## Follow-up
 
-1. Fit 100 nF + 10 µF at the SD socket; repeat the soak at 10 MHz.
+1. Optional: fit 100 nF + 10 µF and try 10 MHz only if the 4 MHz soak becomes
+   unreliable. 4 MHz is the planned operating clock; the stream needs ~29 KB/s
+   and 4 MHz SPI provides roughly 250 KB/s.
 2. Re-tape/powerbank the rig and re-record the empty baseline before comparing
    with the PC captures (the SD wiring is a new reflector).
 3. The raw capture is kept outside the repository (`~/csi_16gb/`); only this

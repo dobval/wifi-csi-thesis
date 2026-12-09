@@ -316,10 +316,12 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
 
 ## Next action
 1. **Standalone storage is unblocked.** A 16 GB FAT32 card verifies clean
-   (40,423 records, 0 gaps); the 512 GB card was defective. Next: fit
-   100 nF + 10 µF at the SD socket, repeat the soak at 10 MHz, then re-tape /
-   powerbank the rig and record a fresh empty baseline before comparing with
-   the PC captures. Do not use the pre-fsync 0-byte soak files.
+   (40,423 records, 0 gaps); the 512 GB card was defective. **4 MHz is the
+   operating point** (~29 KB/s needed vs ~250 KB/s available). Decoupling and
+   a 10 MHz retry are **optional** and only worth doing if the 4 MHz soak
+   becomes unreliable. Next: re-tape / powerbank the rig and record a fresh
+   empty baseline before comparing with the PC captures. Do not use the
+   pre-fsync 0-byte soak files.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
    same object-vs-empty data. The stable-baseline repeat is deferred to the standalone rig.
 3. **Optional, only if the wording needs it:** one A↔B rearrangement session (same object at
