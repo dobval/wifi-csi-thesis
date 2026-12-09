@@ -57,3 +57,5 @@ results/**/*.log
 # reproduce every alternating analysis on a fresh clone.
 !data/**/schedule.csv
 
+# Local inventory
+HARDWARE.local.md

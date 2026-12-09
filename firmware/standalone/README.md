@@ -34,8 +34,10 @@ GPIO35/36/37 (octal PSRAM/flash), GPIO38/48 (RGB LED; board revision dependent).
 - Keep the SD breakout and wires **away from the PCB antenna** (the antenna is at
   the end of the module). Mount the breakout below/behind the board, not on top
   of the antenna. This is a new reflector; re-baseline.
-- Keep SPI wires short (<10 cm). Start at **10 MHz** (`host.max_freq_khz =
-  10000`); 44 KB/s needs far less, and lower speed is more reliable.
+- Keep SPI wires short (<10 cm). Start at **4 MHz** (`SD_FREQ_KHZ 4000`) for
+  the first bring-up while the socket has no local decoupling. Raise to
+  **10 MHz** after the 100 nF + 10 µF are fitted and a 10 min run is clean.
+  44 KB/s needs far less than either speed, so reliability wins.
 - Use a FAT32-formatted card. The firmware does not format on mount failure.
 
 ## Build
@@ -126,9 +128,33 @@ For each 1 s window, over the 52 valid subcarriers:
 The 10 s L1 feature (for the later detector) is computed on the PC for now; the
 1 Hz stream is the on-device building block.
 
+## Current bring-up (2026-12-09)
+
+Rig A is wired and ready for the first flash:
+
+- ESP32-S3-DevKitC-1 N16R8 on the breadboard, PC via the **COM/UART** USB-C port.
+- 3.3 V-native microSD SPI module on the **MB-102 3.3 V rail** (9 V DC input,
+  green LED), common GND tied to the ESP32-S3.
+- **CS 10** with 10 kΩ pull-up to 3.3 V, **MOSI 11**, **SCK 12**, **MISO 13**.
+- 512 GB microSD, FAT32.
+- **Decoupling not fitted yet**; the firmware is set to **4 MHz** for this run.
+
+Next: flash/monitor, run 10 min, check `seq` and features. Fit the 100 nF + 10 µF
+at the socket, then raise `SD_FREQ_KHZ` to 10000 and repeat.
+
+After copying the SD files to the PC:
+
+```bash
+python3 tools/check_standalone.py /path/to/copied/sdcard
+```
+
+It reports the raw record count, sequence gaps, board span, mean rate, feature
+rows and non-finite values. `gaps=0` and `non-finite rows=0` is the pass.
+
 ## Bring-up checklist
 
-- [ ] SD breakout is 3.3 V and decoupled; CS has a 10 kΩ pull-up.
+- [ ] SD breakout is 3.3 V; CS has a 10 kΩ pull-up. Decoupling is **not fitted
+      for the first 4 MHz run**; fit it before raising the clock.
 - [ ] Wiring matches the table; continuity checked.
 - [ ] Card is FAT32 and mounts; `sdmmc_card_print_info` shows the card.
 - [ ] 10 min capture has `seq` contiguous in the raw file.

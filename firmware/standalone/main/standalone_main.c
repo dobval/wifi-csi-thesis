@@ -49,7 +49,11 @@
 #define PIN_SD_SCK 12
 #define PIN_SD_MISO 13
 #define SPI_HOST_ID SPI2_HOST
-#define SD_FREQ_KHZ 10000
+// Initial bring-up: 4 MHz while the SD socket has no local decoupling.
+// Raise to 10000 after the 100 nF + 10 uF are fitted and the 10 min run is clean.
+#ifndef SD_FREQ_KHZ
+#define SD_FREQ_KHZ 4000
+#endif
 
 #define SEND_FREQUENCY 100
 

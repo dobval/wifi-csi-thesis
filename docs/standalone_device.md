@@ -39,6 +39,8 @@ PSRAM/flash (GPIO35–37) and the RGB LED (GPIO38 or 48, revision dependent).
 
 The compiling project is in `firmware/standalone/` (`idf.py build` succeeds
 against the pinned ESP-IDF v5.3.6). It logs raw CSI plus a 1 Hz feature stream.
+The first bring-up is at **4 MHz** while the SD socket has no local decoupling;
+raise to 10 MHz after fitting 100 nF + 10 µF and repeating a clean 10 min run.
 
 Keep the SD breakout and its wires **out of the antenna near field**. A card
 socket next to the PCB antenna is a new reflector; mount it below or behind the
