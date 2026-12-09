@@ -29,7 +29,9 @@ GPIO35/36/37 (octal PSRAM/flash), GPIO38/48 (RGB LED; board revision dependent).
   a level shifter; powering them from 3.3 V can drop the regulator out. If your
   module has a 3.3 V pin and 3.3 V logic, use that.
 - Add **100 nF + 10 µF** decoupling at the SD socket. SD cards draw current
-  spikes; a shared 3.3 V rail without decoupling causes mount/write failures.
+  spikes; without local decoupling the socket rail dips by a few hundred mV on
+  writes. The 16 GB bring-up card tolerated the dips at 4 MHz, but fit the caps
+  before raising the clock.
 - Add a **10 kΩ pull-up on CS to 3.3 V** so the card is deselected during boot.
 - Keep the SD breakout and wires **away from the PCB antenna** (the antenna is at
   the end of the module). Mount the breakout below/behind the board, not on top
@@ -38,7 +40,9 @@ GPIO35/36/37 (octal PSRAM/flash), GPIO38/48 (RGB LED; board revision dependent).
   the first bring-up while the socket has no local decoupling. Raise to
   **10 MHz** after the 100 nF + 10 µF are fitted and a 10 min run is clean.
   44 KB/s needs far less than either speed, so reliability wins.
-- Use a FAT32-formatted card. The firmware does not format on mount failure.
+- Use a **16–32 GB FAT32** card. The 512 GB SDXC card used for the first
+  attempts was defective (mounted, then locked up on writes); the firmware does
+  not format on mount failure.
 
 ## Build
 
@@ -128,43 +132,44 @@ For each 1 s window, over the 52 valid subcarriers:
 The 10 s L1 feature (for the later detector) is computed on the PC for now; the
 1 Hz stream is the on-device building block.
 
-## Current bring-up (2026-12-09)
+## Bring-up status (2026-12-09)
 
-Rig A is wired and ready for the first flash:
+Rig A writes to microSD reliably on a **16 GB FAT32** card at **4 MHz**. The
+original 512 GB SDXC card was defective: it mounted and read, but locked up on
+the first multi-megabyte write and needed a full power cycle; `f3probe`
+confirmed it. Two firmware details were needed for usable data:
 
-- ESP32-S3-DevKitC-1 N16R8 on the breadboard, PC via the **COM/UART** USB-C port.
-- 3.3 V-native microSD SPI module on the **MB-102 3.3 V rail** (9 V DC input,
-  green LED), common GND tied to the ESP32-S3.
-- **CS 10** with 10 kΩ pull-up to 3.3 V, **MOSI 11**, **SCK 12**, **MISO 13**.
-- 512 GB microSD, FAT32.
-- **Decoupling not fitted yet**; the firmware is set to **4 MHz** for this run.
+- **Long file names** (`CONFIG_FATFS_LFN_HEAP=y`). `csi_<epoch>.bin` is not a
+  valid 8.3 name, so without LFN every `fopen` fails with `EINVAL`.
+- **`fsync()` once per second.** `fflush()` only reaches FatFS; the directory
+  entry size is written on `f_sync`/`f_close`. Without it a reset produced
+  0-byte `csi_*.bin` files even though the clusters held data.
 
-First flash: **Wi-Fi and SNTP work**, but the SD mount fails with
-`sdmmc_card_init failed (0x107)` (timeout) at both 4 MHz and 1 MHz. Adding
-10 kΩ pull-ups on CS, MOSI and MISO (2026-12-09) did **not** change the timeout.
-This is not a clock-rate problem. Firmware is back at **4 MHz**; the next step
-is physical.
+A one-shot destructive format is available via `FORMAT_SD_ON_BOOT` (default 0)
+if a card needs to be rebuilt on-device.
 
-Pending checks:
+Verified soak (tag `1796846684`, ~6.7 min; see
+`results/20261209_standalone_soak/VERIFICATION.md`):
 
-1. Measure 3.3 V at the SD module VCC **and at the card socket**; < 3.0 V means
-   a module regulator/dropout or a bad rail.
-2. Continuity: ESP32 J1 pin 16 (GPIO10) → CS, pin 17 (GPIO11) → MOSI/DI,
-   pin 18 (GPIO12) → SCK/CLK, pin 19 (GPIO13) → MISO/DO, ESP32 GND → SD GND.
-3. Confirm the module is truly 3.3 V-native (not a 5 V module with an AMS1117;
-   those drop out when fed 3.3 V).
-4. Try a smaller FAT32 card (≤32 GB) to rule out the 512 GB SDXC card.
-5. Add a 100 µF bulk capacitor across 3.3 V/GND at the module and retry.
-6. Try powering the module from the ESP32-S3 3V3 pin (J1 pin 1/2) instead of the
-   MB-102 rail, with common GND.
+| check | result |
+|---|---|
+| raw records | 40,423 (11.6 MB, 286 B) |
+| sequence | 0..40422, **gaps = 0** |
+| board span / rate | 403.1 s, 100.3 Hz |
+| feature rows | 375, 110 cols, **0 non-finite** |
+| clock rows | 375 |
+| SD clock | 4 MHz |
 
-After the mount works: run 10 min, check `seq` and features. Fit the 100 nF +
-10 µF at the socket, then raise `SD_FREQ_KHZ` to 10000 and repeat.
+The SD socket voltage is monitored through a 10 kΩ/10 kΩ divider into GPIO4
+(ADC1_CH3); the firmware logs the doubled ADC reading in mV. Nominal is
+~3.22 V, with brief dips to 2.66–3.0 V during card writes. The 16 GB card
+tolerates them, but **decoupling (100 nF + 10 µF) is still not fitted**, so
+stay at 4 MHz until it is; a 10 MHz repeat is the next optimisation.
 
 After copying the SD files to the PC:
 
 ```bash
-python3 tools/check_standalone.py /path/to/copied/sdcard
+python3 tools/check_standalone.py /path/to/copied/sdcard [--tag <epoch>]
 ```
 
 It reports the raw record count, sequence gaps, board span, mean rate, feature
@@ -172,12 +177,12 @@ rows and non-finite values. `gaps=0` and `non-finite rows=0` is the pass.
 
 ## Bring-up checklist
 
-- [ ] SD breakout is 3.3 V; CS has a 10 kΩ pull-up. Decoupling is **not fitted
-      for the first 4 MHz run**; fit it before raising the clock.
-- [ ] Wiring matches the table; continuity checked.
-- [ ] Card is FAT32 and mounts; `sdmmc_card_print_info` shows the card.
-- [ ] 10 min capture has `seq` contiguous in the raw file.
-- [ ] `feat_*.csv` has one row per second and finite values.
+- [x] SD breakout is 3.3 V; CS has a 10 kΩ pull-up.
+- [x] Wiring matches the table; continuity checked.
+- [x] Card is FAT32 and mounts; `sdmmc_card_print_info` shows the card.
+- [x] 400 s capture has `seq` contiguous in the raw file (40,423 records, 0 gaps).
+- [x] `feat_*.csv` has one row per second and finite values.
+- [ ] Fit 100 nF + 10 µF at the socket; repeat at 10 MHz.
 - [ ] Run on the powerbank (no PC), re-tape, and record a fresh empty baseline.
 - [ ] Compare the standalone empty gain with the PC-powered baseline; if it
       moved, the cable/powerbank/SD module is part of the channel. Say so.

@@ -50,18 +50,20 @@ A **10 s sliding window** is enough for perfect separation; 2 s is weak (|AUC−
 0.50). The protocol is a shuttle, not a steady walk-through; a standardised walk-through is
 optional. Full note: `results/20261202_l1_motion/ANALYSIS.md`; figures in `results/figures/`.
 
-**Standalone logger: first flash done; SD mount blocked (2026-12-09).**
-`firmware/standalone/` builds and flashes. Wi-Fi and SNTP work on Rig A
-(3.3 V-native SD module on the MB-102 3.3 V rail, common GND, CS 10 with 10 kΩ
-pull-up, 512 GB FAT32 card). The SD mount fails with
-`sdmmc_card_init failed (0x107)` / `ESP_ERR_TIMEOUT` at **both 4 MHz and 1 MHz**;
-adding 10 kΩ pull-ups on CS, MOSI and MISO (2026-12-09) did **not** change it,
-so this is not a clock-rate or float problem. Firmware is back at **4 MHz**;
-decoupling (100 nF + 10 µF) is not fitted. Next: verify the module's SPI pin
-labels (MOSI→DI, MISO→DO, not swapped), try a smaller FAT32 card (≤32 GB) to
-rule out the 512 GB SDXC card, add a 100 µF bulk capacitor, and/or power the
-module from the ESP32-S3 3V3 pin. The powerbank/SD wiring is a new rig and needs
-a fresh empty baseline once it works.
+**Standalone logger: storage working on a 16 GB card (2026-12-09).**
+`firmware/standalone/` builds, flashes, and writes to microSD on Rig A. The
+original 512 GB SDXC card was defective (`f3probe` confirmed): it mounted and
+read, but locked up on the first multi-megabyte write and needed a full power
+cycle. A **16 GB FAT32** card sustains 100 Hz / ~28 KB/s. Fixes found during
+bring-up: enable FATFS long file names (`csi_<epoch>.bin` is not 8.3), call
+`fsync()` once per second (`fflush` alone left a 0-byte file after reset), log
+open errno, stop the writer cleanly on write failure, and monitor the SD socket
+rail through a 10 kΩ/10 kΩ divider into GPIO4 (ADC1_CH3). Verified soak:
+**40,423 records, 403.1 s, 100.3 Hz, 0 sequence gaps**, 375 feature rows, 0
+non-finite; rail ~3.22 V with brief 2.66–3.0 V dips. Decoupling (100 nF +
+10 µF) is still not fitted, so stay at 4 MHz. The pre-fsync 10-min soak wrote
+17.3 MB but left a **0-byte** directory entry; do not use those files. Full
+note: `results/20261209_standalone_soak/VERIFICATION.md`.
 
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
 real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
@@ -313,15 +315,11 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   reason 15 is 4-way handshake timeout, i.e. **wrong PSK**. Check `CONFIG_EXAMPLE_WIFI_PASSWORD` first.
 
 ## Next action
-1. **Standalone device is the priority; SD mount is the blocker.** Wi-Fi and
-   SNTP already work. The card init times out at 4 MHz and 1 MHz, so diagnose
-   the hardware before touching the firmware: measure 3.3 V at the module and
-   card socket, check continuity of CS/MOSI/SCK/MISO/GND, confirm the module is
-   truly 3.3 V-native, try a smaller FAT32 card, add a 100 µF bulk capacitor,
-   and/or power the module from the ESP32-S3 3V3 pin. After it mounts, run
-   10 min and `tools/check_standalone.py`; then fit the 100 nF + 10 µF, raise
-   `SD_FREQ_KHZ` to 10000, repeat. Re-tape and re-record the empty baseline
-   before comparing with the PC captures.
+1. **Standalone storage is unblocked.** A 16 GB FAT32 card verifies clean
+   (40,423 records, 0 gaps); the 512 GB card was defective. Next: fit
+   100 nF + 10 µF at the SD socket, repeat the soak at 10 MHz, then re-tape /
+   powerbank the rig and record a fresh empty baseline before comparing with
+   the PC captures. Do not use the pre-fsync 0-byte soak files.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
    same object-vs-empty data. The stable-baseline repeat is deferred to the standalone rig.
 3. **Optional, only if the wording needs it:** one A↔B rearrangement session (same object at
