@@ -140,8 +140,10 @@ Rig A is wired and ready for the first flash:
 - **Decoupling not fitted yet**; the firmware is set to **4 MHz** for this run.
 
 First flash: **Wi-Fi and SNTP work**, but the SD mount fails with
-`sdmmc_card_init failed (0x107)` (timeout) at both 4 MHz and 1 MHz. This is not
-a clock-rate problem. Firmware is back at **4 MHz**; the next step is physical.
+`sdmmc_card_init failed (0x107)` (timeout) at both 4 MHz and 1 MHz. Adding
+10 kΩ pull-ups on CS, MOSI and MISO (2026-12-09) did **not** change the timeout.
+This is not a clock-rate problem. Firmware is back at **4 MHz**; the next step
+is physical.
 
 Pending checks:
 

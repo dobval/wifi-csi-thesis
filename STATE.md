@@ -54,13 +54,14 @@ optional. Full note: `results/20261202_l1_motion/ANALYSIS.md`; figures in `resul
 `firmware/standalone/` builds and flashes. Wi-Fi and SNTP work on Rig A
 (3.3 V-native SD module on the MB-102 3.3 V rail, common GND, CS 10 with 10 kΩ
 pull-up, 512 GB FAT32 card). The SD mount fails with
-`sdmmc_card_init failed (0x107)` / `ESP_ERR_TIMEOUT` at **both 4 MHz and 1 MHz**,
-so this is not a clock-rate problem. Firmware is back at **4 MHz**; decoupling
-(100 nF + 10 µF) is not fitted. Next: physical checks of 3.3 V at the module and
-card socket, continuity of CS/MOSI/SCK/MISO/GND, module type (true 3.3 V vs 5 V
-with regulator), a smaller FAT32 card, a 100 µF bulk capacitor, and/or powering
-the module from the ESP32-S3 3V3 pin. The powerbank/SD wiring is a new rig and
-needs a fresh empty baseline once it works.
+`sdmmc_card_init failed (0x107)` / `ESP_ERR_TIMEOUT` at **both 4 MHz and 1 MHz**;
+adding 10 kΩ pull-ups on CS, MOSI and MISO (2026-12-09) did **not** change it,
+so this is not a clock-rate or float problem. Firmware is back at **4 MHz**;
+decoupling (100 nF + 10 µF) is not fitted. Next: verify the module's SPI pin
+labels (MOSI→DI, MISO→DO, not swapped), try a smaller FAT32 card (≤32 GB) to
+rule out the 512 GB SDXC card, add a 100 µF bulk capacitor, and/or power the
+module from the ESP32-S3 3V3 pin. The powerbank/SD wiring is a new rig and needs
+a fresh empty baseline once it works.
 
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
 real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
