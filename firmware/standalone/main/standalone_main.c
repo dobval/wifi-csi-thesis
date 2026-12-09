@@ -8,11 +8,13 @@
  * copies one record into a ring buffer and returns. A writer task drains the
  * ring, writes the raw record, and updates a 1 Hz feature accumulator.
  */
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #include <sys/time.h>
 
 #include "freertos/FreeRTOS.h"
@@ -21,6 +23,9 @@
 
 #include "driver/sdspi_host.h"
 #include "driver/spi_common.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
+#include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
@@ -43,6 +48,11 @@
 #define N_VALID 52
 #define RING_BYTES (64 * 1024)
 #define SD_MOUNT "/sdcard"
+
+// One-shot destructive format at boot. Flash with this set to 0 for normal
+// operation; 64 KB clusters keep the FAT tables as small as FatFS allows.
+#define FORMAT_SD_ON_BOOT 0
+#define SD_ALLOC_UNIT (64 * 1024)
 
 #define PIN_SD_CS 10
 #define PIN_SD_MOSI 11
@@ -100,12 +110,134 @@ static FILE *s_raw;
 static FILE *s_feat;
 static FILE *s_clock;
 static time_t s_epoch;
+static sdmmc_card_t *s_card;
 
 static int64_t s_feat_t0;
 static double s_sum[N_VALID];
 static double s_sumsq[N_VALID];
 static double s_rssi_sum;
 static uint32_t s_feat_n;
+
+/*
+ * SD rail monitor.
+ *
+ * A 10k/10k divider on the microSD socket's 3V3 pin feeds GPIO4 (ADC1_CH3),
+ * so the ADC pin sees half the rail. Readings are doubled to report the
+ * actual socket voltage in mV.
+ */
+#define RAIL_ADC_CHANNEL ADC_CHANNEL_3
+#define RAIL_ADC_ATTEN ADC_ATTEN_DB_12
+#define RAIL_POLL_MS 20
+#define RAIL_DIP_MV 3000
+#define RAIL_LOW_MV 3150
+#define RAIL_DIVIDER_MUL 2
+
+static adc_oneshot_unit_handle_t s_adc;
+static adc_cali_handle_t s_adc_cali;
+static volatile int s_vbus_mv;
+
+static int rail_adc_to_mv(int raw)
+{
+    int mv = 0;
+    if (s_adc_cali &&
+        adc_cali_raw_to_voltage(s_adc_cali, raw, &mv) == ESP_OK) {
+        return mv * RAIL_DIVIDER_MUL;
+    }
+    // Fallback without calibration: assume ~3.1 V full scale at 12 dB.
+    return raw * 3100 / 4095 * RAIL_DIVIDER_MUL;
+}
+
+static esp_err_t rail_monitor_init(void)
+{
+    adc_oneshot_unit_init_cfg_t unit_cfg = {
+        .unit_id = ADC_UNIT_1,
+    };
+    esp_err_t err = adc_oneshot_new_unit(&unit_cfg, &s_adc);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "ADC unit init failed: %s", esp_err_to_name(err));
+        return err;
+    }
+
+    adc_oneshot_chan_cfg_t chan_cfg = {
+        .atten = RAIL_ADC_ATTEN,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    err = adc_oneshot_config_channel(s_adc, RAIL_ADC_CHANNEL, &chan_cfg);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "ADC channel init failed: %s", esp_err_to_name(err));
+        return err;
+    }
+
+    adc_cali_curve_fitting_config_t cali_cfg = {
+        .unit_id = ADC_UNIT_1,
+        .chan = RAIL_ADC_CHANNEL,
+        .atten = RAIL_ADC_ATTEN,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    err = adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_adc_cali);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "ADC calibration unavailable: %s; using raw scaling",
+                 esp_err_to_name(err));
+        s_adc_cali = NULL;
+    }
+
+    int raw = 0;
+    if (adc_oneshot_read(s_adc, RAIL_ADC_CHANNEL, &raw) == ESP_OK) {
+        ESP_LOGI(TAG, "SD rail monitor on GPIO4: raw=%d, %d mV at socket",
+                 raw, rail_adc_to_mv(raw));
+    }
+    return ESP_OK;
+}
+
+static void rail_monitor_task(void *arg)
+{
+    (void)arg;
+    TickType_t last_wake = xTaskGetTickCount();
+    int64_t win_start = esp_timer_get_time();
+    int win_min = INT32_MAX;
+    int win_max = 0;
+    int all_min = INT32_MAX;
+    int read_errors = 0;
+
+    while (true) {
+        int raw = 0;
+        if (adc_oneshot_read(s_adc, RAIL_ADC_CHANNEL, &raw) == ESP_OK) {
+            int mv = rail_adc_to_mv(raw);
+            s_vbus_mv = mv;
+            if (mv < win_min) {
+                win_min = mv;
+            }
+            if (mv > win_max) {
+                win_max = mv;
+            }
+            if (mv < all_min) {
+                all_min = mv;
+            }
+            read_errors = 0;
+        } else if (++read_errors == 1 || read_errors % 500 == 0) {
+            ESP_LOGW(TAG, "SD rail ADC read failed (%d in a row)",
+                     read_errors);
+        }
+
+        int64_t now = esp_timer_get_time();
+        if (now - win_start >= 1000000) {
+            ESP_LOGI(TAG,
+                     "SD 3V3: %d mV (1s min %d, max %d, all-min %d)",
+                     s_vbus_mv, win_min == INT32_MAX ? 0 : win_min, win_max,
+                     all_min == INT32_MAX ? 0 : all_min);
+            if (win_min < RAIL_DIP_MV) {
+                ESP_LOGW(TAG, "SD rail DIP below %.1f V: %d mV",
+                         RAIL_DIP_MV / 1000.0, win_min);
+            } else if (win_min < RAIL_LOW_MV) {
+                ESP_LOGW(TAG, "SD rail low: %d mV", win_min);
+            }
+            win_start = now;
+            win_min = INT32_MAX;
+            win_max = 0;
+        }
+        vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(RAIL_POLL_MS));
+    }
+}
 
 static void wifi_csi_rx_cb(void *ctx, wifi_csi_info_t *info)
 {
@@ -229,12 +361,17 @@ static esp_err_t mount_sd(void)
     esp_vfs_fat_sdmmc_mount_config_t mount_config = {
         .format_if_mount_failed = false,
         .max_files = 5,
-        .allocation_unit_size = 16 * 1024,
+        .allocation_unit_size = SD_ALLOC_UNIT,
     };
 
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.slot = SPI_HOST_ID;
     host.max_freq_khz = SD_FREQ_KHZ;
+    // SDXC cards can hold the bus for tens of seconds while internally
+    // erasing/programming. The 5 s default turns that into a bus timeout, and
+    // SPI mode has no recovery path; 30 s is long enough to tell a slow card
+    // apart from a hung one without blocking the writer for minutes.
+    host.command_timeout_ms = 30000;
 
     spi_bus_config_t bus = {
         .mosi_io_num = PIN_SD_MOSI,
@@ -257,8 +394,19 @@ static esp_err_t mount_sd(void)
         ESP_LOGE(TAG, "SD mount failed: %s", esp_err_to_name(err));
         return err;
     }
+    s_card = card;
     sdmmc_card_print_info(stdout, card);
     return ESP_OK;
+}
+
+static FILE *open_output(const char *path, const char *mode)
+{
+    FILE *f = fopen(path, mode);
+    if (!f) {
+        ESP_LOGE(TAG, "open %s failed: errno %d (%s)", path, errno,
+                 strerror(errno));
+    }
+    return f;
 }
 
 static esp_err_t open_files(void)
@@ -270,15 +418,32 @@ static esp_err_t open_files(void)
         s_epoch = (time_t)(esp_random() & 0x7fffffff);
     }
 
-    char path[96];
-    snprintf(path, sizeof(path), SD_MOUNT "/csi_%ld.bin", (long)s_epoch);
-    s_raw = fopen(path, "wb");
-    snprintf(path, sizeof(path), SD_MOUNT "/feat_%ld.csv", (long)s_epoch);
-    s_feat = fopen(path, "w");
-    snprintf(path, sizeof(path), SD_MOUNT "/clock_%ld.csv", (long)s_epoch);
-    s_clock = fopen(path, "w");
+    char path_raw[96];
+    char path_feat[96];
+    char path_clock[96];
+    snprintf(path_raw, sizeof(path_raw), SD_MOUNT "/csi_%ld.bin", (long)s_epoch);
+    snprintf(path_feat, sizeof(path_feat), SD_MOUNT "/feat_%ld.csv", (long)s_epoch);
+    snprintf(path_clock, sizeof(path_clock), SD_MOUNT "/clock_%ld.csv", (long)s_epoch);
+    s_raw = open_output(path_raw, "wb");
+    s_feat = open_output(path_feat, "w");
+    s_clock = open_output(path_clock, "w");
     if (!s_raw || !s_feat || !s_clock) {
         ESP_LOGE(TAG, "cannot open output files on %s", SD_MOUNT);
+        if (s_raw) {
+            fclose(s_raw);
+            s_raw = NULL;
+            remove(path_raw);
+        }
+        if (s_feat) {
+            fclose(s_feat);
+            s_feat = NULL;
+            remove(path_feat);
+        }
+        if (s_clock) {
+            fclose(s_clock);
+            s_clock = NULL;
+            remove(path_clock);
+        }
         return ESP_FAIL;
     }
     setvbuf(s_raw, NULL, _IOFBF, 16 * 1024);
@@ -292,10 +457,18 @@ static esp_err_t open_files(void)
     }
     fputc('\n', s_feat);
     fputs("unix_s,board_us,seq\n", s_clock);
+    fflush(s_feat);
+    fflush(s_clock);
+    fsync(fileno(s_raw));
+    fsync(fileno(s_feat));
+    fsync(fileno(s_clock));
 
-    snprintf(path, sizeof(path), SD_MOUNT "/meta_%ld.txt", (long)s_epoch);
-    FILE *meta = fopen(path, "w");
-    if (meta) {
+    char path_meta[96];
+    snprintf(path_meta, sizeof(path_meta), SD_MOUNT "/meta_%ld.txt", (long)s_epoch);
+    FILE *meta = open_output(path_meta, "w");
+    if (!meta) {
+        ESP_LOGW(TAG, "meta file not written (capture continues)");
+    } else {
         fprintf(meta, "firmware=standalone-v1\n");
         fprintf(meta, "start_epoch=%ld\n", (long)s_epoch);
         fprintf(meta, "record_size=%zu\n", sizeof(csi_record_t));
@@ -358,10 +531,12 @@ static void feature_update(const csi_record_t *rec)
     }
     fputc('\n', s_feat);
     fflush(s_feat);
+    fsync(fileno(s_feat));
 
     fprintf(s_clock, "%ld,%lld,%lu\n",
             unix_s, (long long)now_us, (unsigned long)rec->seq);
     fflush(s_clock);
+    fsync(fileno(s_clock));
 
     memset(s_sum, 0, sizeof(s_sum));
     memset(s_sumsq, 0, sizeof(s_sumsq));
@@ -375,7 +550,10 @@ static void sd_writer_task(void *arg)
     (void)arg;
     s_feat_t0 = esp_timer_get_time();
     int64_t last_flush = 0;
+    int64_t last_health = 0;
     uint32_t last_dropped = 0;
+    uint64_t total_bytes = 0;
+    uint32_t total_records = 0;
 
     while (true) {
         size_t len = 0;
@@ -385,19 +563,57 @@ static void sd_writer_task(void *arg)
             continue;
         }
         if (len == sizeof(csi_record_t)) {
-            if (fwrite(rec, 1, sizeof(csi_record_t), s_raw) != sizeof(csi_record_t)) {
-                ESP_LOGE(TAG, "raw write failed");
+            int64_t wr0 = esp_timer_get_time();
+            size_t wr = fwrite(rec, 1, sizeof(csi_record_t), s_raw);
+            int64_t wr_us = esp_timer_get_time() - wr0;
+            if (wr != sizeof(csi_record_t)) {
+                ESP_LOGE(TAG,
+                         "raw write failed after %lld ms (SD 3V3 %d mV); "
+                         "stopping writer",
+                         (long long)(wr_us / 1000), s_vbus_mv);
+                fclose(s_raw);
+                fclose(s_feat);
+                fclose(s_clock);
+                s_raw = s_feat = s_clock = NULL;
+                vTaskDelete(NULL);
+            } else {
+                total_bytes += wr;
+                total_records++;
+                if (wr_us > 500000) {
+                    ESP_LOGW(TAG, "slow raw write: %lld ms (SD 3V3 %d mV)",
+                             (long long)(wr_us / 1000), s_vbus_mv);
+                }
             }
             feature_update(rec);
 
             int64_t now = esp_timer_get_time();
             if (now - last_flush > 1000000) {
+                int64_t fl0 = esp_timer_get_time();
                 fflush(s_raw);
+                int64_t fl_ms = (esp_timer_get_time() - fl0) / 1000;
+                int64_t fs0 = esp_timer_get_time();
+                if (fsync(fileno(s_raw)) != 0) {
+                    ESP_LOGW(TAG, "fsync raw failed: errno %d", errno);
+                }
+                int64_t fs_ms = (esp_timer_get_time() - fs0) / 1000;
+                if (fl_ms > 500) {
+                    ESP_LOGW(TAG, "slow flush: %lld ms", (long long)fl_ms);
+                }
+                if (fs_ms > 500) {
+                    ESP_LOGW(TAG, "slow fsync: %lld ms", (long long)fs_ms);
+                }
                 last_flush = now;
             }
             if (s_dropped != last_dropped) {
                 ESP_LOGW(TAG, "ring drops: %lu", (unsigned long)s_dropped);
                 last_dropped = s_dropped;
+            }
+            if (now - last_health > 10000000) {
+                ESP_LOGI(TAG, "alive: rec=%lu bytes=%llu drops=%lu",
+                         (unsigned long)total_records,
+                         (unsigned long long)total_bytes,
+                         (unsigned long)s_dropped);
+                last_health = now;
             }
         }
         vRingbufferReturnItem(s_ring, rec);
@@ -418,7 +634,23 @@ void app_main(void)
         ESP_LOGE(TAG, "cannot create ring buffer");
         return;
     }
-    if (mount_sd() != ESP_OK || open_files() != ESP_OK) {
+    if (rail_monitor_init() == ESP_OK) {
+        xTaskCreate(rail_monitor_task, "rail_monitor", 3072, NULL, 3, NULL);
+    }
+    if (mount_sd() != ESP_OK) {
+        ESP_LOGE(TAG, "storage not ready; not starting CSI");
+        return;
+    }
+#if FORMAT_SD_ON_BOOT
+    ESP_LOGW(TAG, "FORMAT_SD_ON_BOOT: erasing all files on %s", SD_MOUNT);
+    esp_err_t fmt = esp_vfs_fat_sdcard_format(SD_MOUNT, s_card);
+    if (fmt != ESP_OK) {
+        ESP_LOGE(TAG, "SD format failed: %s", esp_err_to_name(fmt));
+        return;
+    }
+    ESP_LOGI(TAG, "SD format complete");
+#endif
+    if (open_files() != ESP_OK) {
         ESP_LOGE(TAG, "storage not ready; not starting CSI");
         return;
     }
