@@ -139,8 +139,25 @@ Rig A is wired and ready for the first flash:
 - 512 GB microSD, FAT32.
 - **Decoupling not fitted yet**; the firmware is set to **4 MHz** for this run.
 
-Next: flash/monitor, run 10 min, check `seq` and features. Fit the 100 nF + 10 µF
-at the socket, then raise `SD_FREQ_KHZ` to 10000 and repeat.
+First flash: **Wi-Fi and SNTP work**, but the SD mount fails with
+`sdmmc_card_init failed (0x107)` (timeout) at both 4 MHz and 1 MHz. This is not
+a clock-rate problem. Firmware is back at **4 MHz**; the next step is physical.
+
+Pending checks:
+
+1. Measure 3.3 V at the SD module VCC **and at the card socket**; < 3.0 V means
+   a module regulator/dropout or a bad rail.
+2. Continuity: ESP32 J1 pin 16 (GPIO10) → CS, pin 17 (GPIO11) → MOSI/DI,
+   pin 18 (GPIO12) → SCK/CLK, pin 19 (GPIO13) → MISO/DO, ESP32 GND → SD GND.
+3. Confirm the module is truly 3.3 V-native (not a 5 V module with an AMS1117;
+   those drop out when fed 3.3 V).
+4. Try a smaller FAT32 card (≤32 GB) to rule out the 512 GB SDXC card.
+5. Add a 100 µF bulk capacitor across 3.3 V/GND at the module and retry.
+6. Try powering the module from the ESP32-S3 3V3 pin (J1 pin 1/2) instead of the
+   MB-102 rail, with common GND.
+
+After the mount works: run 10 min, check `seq` and features. Fit the 100 nF +
+10 µF at the socket, then raise `SD_FREQ_KHZ` to 10000 and repeat.
 
 After copying the SD files to the PC:
 

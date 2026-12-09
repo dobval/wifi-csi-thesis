@@ -50,15 +50,17 @@ A **10 s sliding window** is enough for perfect separation; 2 s is weak (|AUC−
 0.50). The protocol is a shuttle, not a steady walk-through; a standardised walk-through is
 optional. Full note: `results/20261202_l1_motion/ANALYSIS.md`; figures in `results/figures/`.
 
-**Standalone logger scaffold builds (2026-12-02).** `firmware/standalone/` is a
-separate project: SD on SPI2 (GPIO10–13, verified against the DevKitC-1 header
-tables), raw CSI + 1 Hz features + clock, SNTP. `idf.py build` succeeds against
-the pinned IDF v5.3.6. **Rig A is wired as of 2026-12-09**: 3.3 V-native SD
-module on the MB-102 3.3 V rail, common GND, CS 10 with 10 kΩ pull-up, 512 GB
-FAT32 card. The socket decoupling (100 nF + 10 µF) is **not fitted yet**, so the
-first bring-up runs at **4 MHz** (`SD_FREQ_KHZ 4000`). It has **not been
-flashed**; Wi-Fi credentials and the first 10 min run are the next action. The
-powerbank/SD wiring is a new rig and needs a fresh empty baseline.
+**Standalone logger: first flash done; SD mount blocked (2026-12-09).**
+`firmware/standalone/` builds and flashes. Wi-Fi and SNTP work on Rig A
+(3.3 V-native SD module on the MB-102 3.3 V rail, common GND, CS 10 with 10 kΩ
+pull-up, 512 GB FAT32 card). The SD mount fails with
+`sdmmc_card_init failed (0x107)` / `ESP_ERR_TIMEOUT` at **both 4 MHz and 1 MHz**,
+so this is not a clock-rate problem. Firmware is back at **4 MHz**; decoupling
+(100 nF + 10 µF) is not fitted. Next: physical checks of 3.3 V at the module and
+card socket, continuity of CS/MOSI/SCK/MISO/GND, module type (true 3.3 V vs 5 V
+with regulator), a smaller FAT32 card, a 100 µF bulk capacitor, and/or powering
+the module from the ESP32-S3 3V3 pin. The powerbank/SD wiring is a new rig and
+needs a fresh empty baseline once it works.
 
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
 real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
@@ -310,13 +312,15 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   reason 15 is 4-way handshake timeout, i.e. **wrong PSK**. Check `CONFIG_EXAMPLE_WIFI_PASSWORD` first.
 
 ## Next action
-1. **Standalone device is the priority; Rig A is wired and waiting for the first
-   flash.** The build is set to **4 MHz** because the 100 nF + 10 µF at the SD
-   socket are not fitted yet. Set the Wi-Fi SSID/password in `idf.py menuconfig`,
-   flash `/dev/ttyACM0` at 921600, and run a 10 min validation. Copy the SD files
-   and run `tools/check_standalone.py`; `seq` must be contiguous and features
-   finite. Fit the decoupling, raise `SD_FREQ_KHZ` to 10000, repeat. Then re-tape
-   and re-record the empty baseline; the powerbank/SD wiring is a new rig.
+1. **Standalone device is the priority; SD mount is the blocker.** Wi-Fi and
+   SNTP already work. The card init times out at 4 MHz and 1 MHz, so diagnose
+   the hardware before touching the firmware: measure 3.3 V at the module and
+   card socket, check continuity of CS/MOSI/SCK/MISO/GND, confirm the module is
+   truly 3.3 V-native, try a smaller FAT32 card, add a 100 µF bulk capacitor,
+   and/or power the module from the ESP32-S3 3V3 pin. After it mounts, run
+   10 min and `tools/check_standalone.py`; then fit the 100 nF + 10 µF, raise
+   `SD_FREQ_KHZ` to 10000, repeat. Re-tape and re-record the empty baseline
+   before comparing with the PC captures.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
    same object-vs-empty data. The stable-baseline repeat is deferred to the standalone rig.
 3. **Optional, only if the wording needs it:** one A↔B rearrangement session (same object at
