@@ -31,13 +31,24 @@ dependencies:
     - esp32c6
     - esp32c61
     version: 0.1.5
+  espressif/led_strip:
+    component_hash: 28c6509a727ef74925b372ed404772aeedf11cce10b78c3f69b3c66799095e2d
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.4'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 2.5.5
   idf:
     source:
       type: idf
     version: 5.3.6
 direct_dependencies:
 - espressif/esp_csi_gain_ctrl
+- espressif/led_strip
 - idf
-manifest_hash: 87913d9ddf49274d8497c01da1b8395791fe1496972030983f553b70629233b3
+manifest_hash: 372b48e345f0107e4067e993f3bdeb3fb83304e164e4527da3253e416c2f5123
 target: esp32s3
 version: 2.0.0

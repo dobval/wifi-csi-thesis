@@ -34,6 +34,7 @@
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
 #include "esp_wifi.h"
+#include "led_strip.h"
 #include "nvs_flash.h"
 #include "sdmmc_cmd.h"
 
@@ -53,6 +54,26 @@
 // operation; 64 KB clusters keep the FAT tables as small as FatFS allows.
 #define FORMAT_SD_ON_BOOT 0
 #define SD_ALLOC_UNIT (64 * 1024)
+
+/*
+ * Self-scheduled session. The firmware writes schedule.csv with exact board_us
+ * boundaries and uses the on-board RGB LED as the cue, so no PC, phone timer
+ * or SNTP is needed to label the blocks.
+ *
+ * DevKitC-1 revision: v1.0 RGB LED = GPIO48, v1.1 = GPIO38. Both are driven;
+ * the unconnected one is harmless.
+ */
+#define SESSION_BLOCK_S 60
+#define SESSION_CYCLES 5
+#define SESSION_START_AT_S 60
+#define SESSION_TAIL_S 10
+#define SESSION_COND_A "empty_room"
+#define SESSION_COND_B "person_in_zone_static"
+#define LED_GPIO_V10 48
+#define LED_GPIO_V11 38
+
+// Set to 1 for a standalone LED colour test (red/green/blue/yellow/white/off).
+#define LED_TEST 0
 
 #define PIN_SD_CS 10
 #define PIN_SD_MOSI 11
@@ -109,8 +130,15 @@ static volatile uint32_t s_dropped;
 static FILE *s_raw;
 static FILE *s_feat;
 static FILE *s_clock;
+static FILE *s_sched;
 static time_t s_epoch;
 static sdmmc_card_t *s_card;
+
+static volatile bool s_stop;
+static volatile bool s_stopped;
+static volatile bool s_failed;
+static led_strip_handle_t s_led_v10;
+static led_strip_handle_t s_led_v11;
 
 static int64_t s_feat_t0;
 static double s_sum[N_VALID];
@@ -421,13 +449,16 @@ static esp_err_t open_files(void)
     char path_raw[96];
     char path_feat[96];
     char path_clock[96];
+    char path_sched[96];
     snprintf(path_raw, sizeof(path_raw), SD_MOUNT "/csi_%ld.bin", (long)s_epoch);
     snprintf(path_feat, sizeof(path_feat), SD_MOUNT "/feat_%ld.csv", (long)s_epoch);
     snprintf(path_clock, sizeof(path_clock), SD_MOUNT "/clock_%ld.csv", (long)s_epoch);
+    snprintf(path_sched, sizeof(path_sched), SD_MOUNT "/schedule_%ld.csv", (long)s_epoch);
     s_raw = open_output(path_raw, "wb");
     s_feat = open_output(path_feat, "w");
     s_clock = open_output(path_clock, "w");
-    if (!s_raw || !s_feat || !s_clock) {
+    s_sched = open_output(path_sched, "w");
+    if (!s_raw || !s_feat || !s_clock || !s_sched) {
         ESP_LOGE(TAG, "cannot open output files on %s", SD_MOUNT);
         if (s_raw) {
             fclose(s_raw);
@@ -444,6 +475,11 @@ static esp_err_t open_files(void)
             s_clock = NULL;
             remove(path_clock);
         }
+        if (s_sched) {
+            fclose(s_sched);
+            s_sched = NULL;
+            remove(path_sched);
+        }
         return ESP_FAIL;
     }
     setvbuf(s_raw, NULL, _IOFBF, 16 * 1024);
@@ -457,11 +493,14 @@ static esp_err_t open_files(void)
     }
     fputc('\n', s_feat);
     fputs("unix_s,board_us,seq\n", s_clock);
+    fputs("block,condition,start_us,end_us,start_unix\n", s_sched);
     fflush(s_feat);
     fflush(s_clock);
+    fflush(s_sched);
     fsync(fileno(s_raw));
     fsync(fileno(s_feat));
     fsync(fileno(s_clock));
+    fsync(fileno(s_sched));
 
     char path_meta[96];
     snprintf(path_meta, sizeof(path_meta), SD_MOUNT "/meta_%ld.txt", (long)s_epoch);
@@ -476,6 +515,13 @@ static esp_err_t open_files(void)
                 PIN_SD_CS, PIN_SD_MOSI, PIN_SD_SCK, PIN_SD_MISO);
         fprintf(meta, "sd_freq_khz=%d\n", SD_FREQ_KHZ);
         fprintf(meta, "valid_subcarriers=1-26,38-63\n");
+        fprintf(meta, "session_block_s=%d\n", SESSION_BLOCK_S);
+        fprintf(meta, "session_cycles=%d\n", SESSION_CYCLES);
+        fprintf(meta, "session_start_at_s=%d\n", SESSION_START_AT_S);
+        fprintf(meta, "session_cond_a=%s\n", SESSION_COND_A);
+        fprintf(meta, "session_cond_b=%s\n", SESSION_COND_B);
+        fprintf(meta, "led_gpio_v10=%d\nled_gpio_v11=%d\n",
+                LED_GPIO_V10, LED_GPIO_V11);
         fclose(meta);
     }
     return ESP_OK;
@@ -545,6 +591,25 @@ static void feature_update(const csi_record_t *rec)
     s_feat_t0 = now_us;
 }
 
+static void close_data_files(void)
+{
+    if (s_raw) {
+        fflush(s_raw);
+        fclose(s_raw);
+        s_raw = NULL;
+    }
+    if (s_feat) {
+        fflush(s_feat);
+        fclose(s_feat);
+        s_feat = NULL;
+    }
+    if (s_clock) {
+        fflush(s_clock);
+        fclose(s_clock);
+        s_clock = NULL;
+    }
+}
+
 static void sd_writer_task(void *arg)
 {
     (void)arg;
@@ -556,10 +621,16 @@ static void sd_writer_task(void *arg)
     uint32_t total_records = 0;
 
     while (true) {
+        if (s_stop) {
+            break;
+        }
         size_t len = 0;
-        csi_record_t *rec = (csi_record_t *)xRingbufferReceive(s_ring, &len,
-                                                               portMAX_DELAY);
+        csi_record_t *rec = (csi_record_t *)xRingbufferReceive(
+            s_ring, &len, pdMS_TO_TICKS(100));
         if (!rec) {
+            if (s_stop) {
+                break;
+            }
             continue;
         }
         if (len == sizeof(csi_record_t)) {
@@ -571,10 +642,11 @@ static void sd_writer_task(void *arg)
                          "raw write failed after %lld ms (SD 3V3 %d mV); "
                          "stopping writer",
                          (long long)(wr_us / 1000), s_vbus_mv);
-                fclose(s_raw);
-                fclose(s_feat);
-                fclose(s_clock);
-                s_raw = s_feat = s_clock = NULL;
+                close_data_files();
+                s_failed = true;
+                s_stop = true;
+                s_stopped = true;
+                vRingbufferReturnItem(s_ring, rec);
                 vTaskDelete(NULL);
             } else {
                 total_bytes += wr;
@@ -618,7 +690,172 @@ static void sd_writer_task(void *arg)
         }
         vRingbufferReturnItem(s_ring, rec);
     }
+
+    close_data_files();
+    s_stopped = true;
+    vTaskDelete(NULL);
 }
+
+static void led_init_one(int gpio, led_strip_handle_t *out)
+{
+    led_strip_config_t strip_cfg = {
+        .strip_gpio_num = gpio,
+        .max_leds = 1,
+    };
+    led_strip_rmt_config_t rmt_cfg = {
+        .resolution_hz = 10 * 1000 * 1000,
+        .flags.with_dma = false,
+    };
+    esp_err_t err = led_strip_new_rmt_device(&strip_cfg, &rmt_cfg, out);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "RGB LED init failed on GPIO%d: %s", gpio,
+                 esp_err_to_name(err));
+        *out = NULL;
+    }
+}
+
+static void led_set_rgb(led_strip_handle_t strip, uint8_t r, uint8_t g,
+                        uint8_t b)
+{
+    if (!strip) {
+        return;
+    }
+    led_strip_set_pixel(strip, 0, r, g, b);
+    led_strip_refresh(strip);
+}
+
+static void session_led_rgb(uint8_t r, uint8_t g, uint8_t b)
+{
+    led_set_rgb(s_led_v10, r, g, b);
+    led_set_rgb(s_led_v11, r, g, b);
+}
+
+static void led_blink(int times, int on_ms, int off_ms, uint8_t level)
+{
+    for (int i = 0; i < times; i++) {
+        session_led_rgb(0, 0, level);
+        vTaskDelay(pdMS_TO_TICKS(on_ms));
+        session_led_rgb(0, 0, 0);
+        vTaskDelay(pdMS_TO_TICKS(off_ms));
+    }
+}
+
+static void session_task(void *arg)
+{
+    (void)arg;
+    led_init_one(LED_GPIO_V10, &s_led_v10);
+    led_init_one(LED_GPIO_V11, &s_led_v11);
+
+    const int64_t block_us = (int64_t)SESSION_BLOCK_S * 1000000;
+    int64_t now0 = esp_timer_get_time();
+    int64_t block_start = (int64_t)SESSION_START_AT_S * 1000000;
+    if (block_start < now0 + 1000000) {
+        block_start = now0 + 1000000;
+    }
+
+    ESP_LOGI(TAG,
+             "session: %d cycles x %d s; block 1 at %d s after reset. "
+             "Start a %d s timer when you power on/RST; blue LED is optional",
+             SESSION_CYCLES, SESSION_BLOCK_S, SESSION_START_AT_S,
+             SESSION_BLOCK_S);
+
+    bool led_on = false;
+    while (esp_timer_get_time() < block_start && !s_stop) {
+        led_on = !led_on;
+        session_led_rgb(0, 0, led_on ? 255 : 0);
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+    session_led_rgb(0, 0, 0);
+
+    for (int i = 0; i < SESSION_CYCLES * 2 && !s_stop; i++) {
+        bool empty = (i % 2) == 0;
+        const char *cond = empty ? SESSION_COND_A : SESSION_COND_B;
+        session_led_rgb(0, 0, empty ? 0 : 255);
+
+        int64_t start = esp_timer_get_time();
+        int64_t end = start + block_us;
+        time_t now = time(NULL);
+        long unix_s = (now > 1700000000) ? (long)now : 0;
+        if (s_sched) {
+            fprintf(s_sched, "%d,%s,%lld,%lld,%ld\n", i + 1, cond,
+                    (long long)start, (long long)end, unix_s);
+            fflush(s_sched);
+            fsync(fileno(s_sched));
+        }
+        ESP_LOGI(TAG, "block %d/%d: %s (%lld ms)", i + 1,
+                 SESSION_CYCLES * 2, cond, (long long)(start / 1000));
+
+        while (esp_timer_get_time() < end && !s_stop) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+    }
+
+    // Short tail, then stop the writer so the files are closed cleanly.
+    session_led_rgb(0, 0, 0);
+    int64_t tail_end = esp_timer_get_time() +
+                       (int64_t)SESSION_TAIL_S * 1000000;
+    while (esp_timer_get_time() < tail_end && !s_stop) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    s_stop = true;
+    for (int i = 0; i < 1200 && !s_stopped; i++) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    if (s_sched) {
+        fclose(s_sched);
+        s_sched = NULL;
+    }
+    if (s_failed) {
+        ESP_LOGE(TAG, "session ended with an SD write failure");
+        led_blink(10, 100, 100, 255);
+    } else if (s_stopped) {
+        ESP_LOGI(TAG, "session complete; safe to power off");
+        led_blink(3, 150, 150, 255);
+    } else {
+        ESP_LOGE(TAG, "session ended but writer did not stop");
+        led_blink(10, 100, 100, 255);
+    }
+    session_led_rgb(0, 0, 0);
+    vTaskDelete(NULL);
+}
+
+#if LED_TEST
+static void led_test_task(void *arg)
+{
+    (void)arg;
+    led_init_one(LED_GPIO_V10, &s_led_v10);
+    led_init_one(LED_GPIO_V11, &s_led_v11);
+
+    static const struct {
+        const char *name;
+        uint8_t r, g, b;
+    } colors[] = {
+        {"red", 255, 0, 0},    {"green", 0, 255, 0},   {"blue", 0, 0, 255},
+        {"yellow", 255, 255, 0}, {"white", 128, 128, 128}, {"off", 0, 0, 0},
+    };
+
+    for (int round = 0; round < 2; round++) {
+        for (size_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++) {
+            ESP_LOGI(TAG, "LED test: %s", colors[i].name);
+            session_led_rgb(colors[i].r, colors[i].g, colors[i].b);
+            vTaskDelay(pdMS_TO_TICKS(6000));
+        }
+    }
+    ESP_LOGI(TAG, "LED test done");
+    session_led_rgb(0, 0, 4);
+    s_stop = true;
+    for (int i = 0; i < 200 && !s_stopped; i++) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    if (s_sched) {
+        fclose(s_sched);
+        s_sched = NULL;
+    }
+    vTaskDelete(NULL);
+}
+
+#endif
 
 void app_main(void)
 {
@@ -656,6 +893,11 @@ void app_main(void)
     }
 
     xTaskCreate(sd_writer_task, "sd_writer", 8192, NULL, 5, NULL);
+#if LED_TEST
+    xTaskCreate(led_test_task, "led_test", 3072, NULL, 6, NULL);
+#else
+    xTaskCreate(session_task, "session", 3072, NULL, 6, NULL);
+#endif
     wifi_csi_init();
     wifi_ping_router_start();
     ESP_LOGI(TAG, "standalone logger running");
