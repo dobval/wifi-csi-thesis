@@ -67,13 +67,13 @@ note: `results/20261209_standalone_soak/VERIFICATION.md`.
 
 **Standalone C1 repeat (2026-12-10, untethered).** First labelled standalone
 run: 5 cycles × 60 s, block 1 fixed at **60 s after reset**, two-sided 10 s
-guard. 66,400 records, 662.8 s, 100.2 Hz; 3 ring-drop gaps, both outside the
+guard. 66,400 records, 662.8 s, 100.2 Hz; 3 ring-drop gaps, all outside the
 measured windows; 620 feature rows, 0 non-finite. Paired subject − empty:
 **−2.00 dB** (sd 0.52, t = −8.59, p = 0.0010, **5/5 negative**); RSSI −1.96 dB
 (5/5, p = 0.00011); nsd not significant. The subject position is confirmed **P1n (80 cm)**. The alternating empty
-blocks are the fresh within-session baseline; a separate empty-only session is
-only needed for absolute/cross-session comparisons after the final powerbank
-re-taping. The rig change (wall charger, no PC cable, SD module) still means
+blocks are the fresh within-session baseline. A separate wall-charger
+empty-only baseline also exists (below); a powerbank re-taping would require
+another. The rig change (wall charger, no PC cable, SD module) still means
 these numbers are not directly comparable to the PC-powered C1. The clone's labelled RGB LED
 did not respond reliably at 3.3 V data; use the phone timer, not the LED. Full
 note: `results/20261210_standalone_c1/ANALYSIS.md`.
@@ -86,9 +86,13 @@ gain **20.49 dB** (sd 0.25), RSSI **−44.74 dBm** (sd 0.29), nsd 0.188; drift
 averaged 22.08 dB / −43.05 dBm, so the absolute empty level moved by
 **−1.6 dB** between the two captures. The firmware's alternating schedule was
 not followed (nobody entered); `schedule.csv` relabels all blocks
-`empty_room`, with `schedule_firmware.csv` and `PROVENANCE.md` preserving the
-original. Use this baseline for cross-session context only; within-session
-pairing remains mandatory. Full note:
+`empty_room`, with `schedule_firmware.txt` and `PROVENANCE.md` preserving the
+original. A 10 s start guard is used; adding an end guard up to 60 s changes
+the mean by <0.03 dB and the last 40 s is flat, so the drift is not a walk-in
+artefact. The captures are ~33 min apart and the C1 empty blocks themselves
+fall 23.38 → 21.76 dB, so the −1.6 dB difference is consistent with slow
+channel/AGC drift. Use this baseline for cross-session context only;
+within-session pairing remains mandatory. Full note:
 `results/20261210_standalone_empty/ANALYSIS.md`.
 
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
@@ -344,16 +348,20 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
 1. **Standalone storage, C1 repeat and empty-only baseline are done.** The
    16 GB FAT32 card verifies clean; the P1n C1 repeat is 5/5 negative at
    −2.00 dB (p = 0.001). The empty-only baseline gives 20.49 dB / −44.74 dBm,
-   drifting −0.06 dB/min and sitting 1.6 dB below the alternating empty blocks,
-   so absolute thresholds are not portable. Next: repeat **L1 motion** on the
-   standalone rig with the fixed 60 s schedule and within-session empty blocks;
-   always pair within a session. **4 MHz is the operating point** (~29 KB/s
-   needed vs ~250 KB/s available); decoupling and a 10 MHz retry are optional.
-   Use the phone timer; the clone's RGB LED is not reliable. The empty-only
+   drifting −0.06 dB/min and sitting 1.6 dB below the alternating empty blocks;
+   a 20 s end guard changes it by <0.03 dB, so the difference is real slow
+   channel/AGC drift, not a walk-in artefact. Next: repeat **L1 motion** on the
+   standalone rig with within-session empty blocks. The firmware currently
+   hardcodes empty/static, so set `SESSION_COND_B` to `person_in_zone_moving`
+   and choose 5 cycles (quick repeat) or 10 cycles (1200 s, matching the frozen
+   L1). Keep the fixed 60 s schedule and phone timer. **4 MHz is the operating
+   point** (~29 KB/s needed vs ~250 KB/s available); decoupling and a 10 MHz
+   retry are optional. The clone's RGB LED is not reliable. The empty-only
    capture has 4 ring-drop gaps and a relabelled schedule (`PROVENANCE.md`). Do
    not use the pre-fsync 0-byte soak files.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
-   same object-vs-empty data. The stable-baseline repeat is deferred to the standalone rig.
+   same object-vs-empty data. The standalone rig now has C1 and empty baselines; an L1 motion
+   repeat is the next standalone check.
 3. **Optional, only if the wording needs it:** one A↔B rearrangement session (same object at
    P1n vs P1) and/or one standardised walk-through. Neither is required for L1/L2a as written.
 4. **TinyML:** L1 is the target. A 10 s window gives perfect separation with a threshold; a
@@ -365,7 +373,9 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
    it is optional and would be a separate physical session.
 6. **Protocol hygiene.** Every session must record subject/object position and node→position
    distance; `record_session.sh` writes `COND_A`/`COND_B` into `capture.env`. `schedule.csv` is
-   tracked metadata. Log door/window state, AP uptime and where the object is during empty
+   tracked metadata. For untethered standalone sessions, create `capture.env`/`session.md` from
+   the SD tag and correct `schedule.csv` if the firmware schedule was not followed
+   (`PROVENANCE.md`). Log door/window state, AP uptime and where the object is during empty
    blocks.
 7. Treat placement A as committed only as of the soak. The −29 dBm bring-up reading is
    unciteable (untaped, unlogged); do not "reconcile" it with −38.2 dBm. If the rig is
