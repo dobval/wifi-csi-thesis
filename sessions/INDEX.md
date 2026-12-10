@@ -27,6 +27,7 @@ still a valid record of a session that happened.
 | `20261201_1901_alternating_A` | 2026-12-01T17:01:44Z | `alternating` | `object_in_zone / empty_room` | 900 s | 90,105 | 260 cm | complete |
 | `20261201_2002_alternating_A` | 2026-12-01T18:02:47Z | `alternating` | `object_in_zone / empty_room` | 900 s | 90,385 | 260 cm | complete |
 | `20261202_1707_alternating_A` | 2026-12-02T15:07:00Z | `alternating` | `person_in_zone_moving / empty_room` | 1200 s | 120,179 | 260 cm | complete |
+| `20261210_2114_alternating_A` | 2026-12-10T19:14:49Z | `alternating` | `empty_room / person_in_zone_static` | 663 s | 66,400 | 260 cm | complete |
 
 The `node→AP` column is the **ESP↔AP link length**, not the subject
 distance. The controlled positions are **P1 (~120 cm from the node)**
