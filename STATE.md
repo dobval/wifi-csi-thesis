@@ -78,6 +78,19 @@ these numbers are not directly comparable to the PC-powered C1. The clone's labe
 did not respond reliably at 3.3 V data; use the phone timer, not the LED. Full
 note: `results/20261210_standalone_c1/ANALYSIS.md`.
 
+**Standalone empty-only baseline (2026-12-10).** A separate empty-room capture
+followed the C1 repeat: 66,217 records, 662.3 s, 100.0 Hz, 4 ring-drop gaps
+(~198 s and ~281 s), 613 feature rows, 0 non-finite. After a 10 s start guard:
+gain **20.49 dB** (sd 0.25), RSSI **−44.74 dBm** (sd 0.29), nsd 0.188; drift
+−0.062 dB/min (~−0.69 dB over 11 min). The alternating run's empty blocks
+averaged 22.08 dB / −43.05 dBm, so the absolute empty level moved by
+**−1.6 dB** between the two captures. The firmware's alternating schedule was
+not followed (nobody entered); `schedule.csv` relabels all blocks
+`empty_room`, with `schedule_firmware.csv` and `PROVENANCE.md` preserving the
+original. Use this baseline for cross-session context only; within-session
+pairing remains mandatory. Full note:
+`results/20261210_standalone_empty/ANALYSIS.md`.
+
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
 real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
 zeros, which inflated the shape correlations and produced the too strong "frequency-flat, CSI
@@ -328,16 +341,17 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   reason 15 is 4-way handshake timeout, i.e. **wrong PSK**. Check `CONFIG_EXAMPLE_WIFI_PASSWORD` first.
 
 ## Next action
-1. **Standalone storage is unblocked; first C1 repeat done.** The 16 GB FAT32
-   card verifies clean, and the first untethered labelled run gave a 5/5
-   negative −2.00 dB static-person effect at **P1n (80 cm)**. **4 MHz is the
-   operating point** (~29 KB/s needed vs ~250 KB/s
-   available); decoupling and a 10 MHz retry are optional. Next: re-tape /
-   powerbank the rig and record a fresh empty-only baseline before
-   absolute/cross-session comparisons; the within-session C1 repeat is already
-   valid. Use the
-   fixed 60 s schedule and phone timer; the clone's RGB LED is not reliable.
-   Do not use the pre-fsync 0-byte soak files.
+1. **Standalone storage, C1 repeat and empty-only baseline are done.** The
+   16 GB FAT32 card verifies clean; the P1n C1 repeat is 5/5 negative at
+   −2.00 dB (p = 0.001). The empty-only baseline gives 20.49 dB / −44.74 dBm,
+   drifting −0.06 dB/min and sitting 1.6 dB below the alternating empty blocks,
+   so absolute thresholds are not portable. Next: repeat **L1 motion** on the
+   standalone rig with the fixed 60 s schedule and within-session empty blocks;
+   always pair within a session. **4 MHz is the operating point** (~29 KB/s
+   needed vs ~250 KB/s available); decoupling and a 10 MHz retry are optional.
+   Use the phone timer; the clone's RGB LED is not reliable. The empty-only
+   capture has 4 ring-drop gaps and a relabelled schedule (`PROVENANCE.md`). Do
+   not use the pre-fsync 0-byte soak files.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
    same object-vs-empty data. The stable-baseline repeat is deferred to the standalone rig.
 3. **Optional, only if the wording needs it:** one A↔B rearrangement session (same object at
