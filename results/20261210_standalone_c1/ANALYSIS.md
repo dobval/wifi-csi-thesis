@@ -82,6 +82,12 @@ across the run. The alternating empty blocks are the fresh **within-session**
 baseline used here; a separate empty-only session is only needed for an
 absolute/cross-session baseline or after the final powerbank re-taping.
 
+A separate empty-only baseline was recorded immediately after this run
+(`results/20261210_standalone_empty/ANALYSIS.md`). It averages 20.49 dB /
+−44.74 dBm, i.e. **1.6 dB below** the alternating empty blocks and close to
+the subject level — direct evidence that the absolute empty level is not
+portable. The within-session C1 contrast above is unaffected.
+
 ## Caveats
 
 - Subject position confirmed: P1n, 80 cm from the node.
