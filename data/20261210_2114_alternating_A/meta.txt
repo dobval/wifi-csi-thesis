@@ -1,0 +1,16 @@
+firmware=standalone-v1
+start_epoch=1796930089
+record_size=286
+pin_cs=10
+pin_mosi=11
+pin_sck=12
+pin_miso=13
+sd_freq_khz=4000
+valid_subcarriers=1-26,38-63
+session_block_s=60
+session_cycles=5
+session_start_at_s=60
+session_cond_a=empty_room
+session_cond_b=person_in_zone_static
+led_gpio_v10=48
+led_gpio_v11=38

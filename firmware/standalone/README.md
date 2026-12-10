@@ -168,6 +168,18 @@ tolerates them, but **decoupling (100 nF + 10 µF) is still not fitted**. Keep
 **4 MHz as the operating point**: it already gives clean 100 Hz data, and a
 10 MHz retry is optional only if that changes.
 
+### Self-scheduled sessions
+
+The firmware now runs a fixed 5 × 60 s `empty_room ↔ person_in_zone_static`
+session. Block 1 starts **60 s after reset**; start a 60 s repeating phone timer
+at power-on/RST. Each block is written to `schedule_<epoch>.csv` with exact
+`board_us` boundaries, so labels do not depend on the phone clock. Use a
+**two-sided 10 s guard** in analysis (40 s usable per block).
+
+The clone's labelled RGB LED did not respond reliably to 3.3 V data; do not
+depend on it. The phone timer is the cue. A one-shot LED test is available
+behind `LED_TEST` in `standalone_main.c` if the board is ever replaced.
+
 After copying the SD files to the PC:
 
 ```bash
