@@ -50,6 +50,29 @@ After the 10 s start guard (n = 612 one-second rows):
 | 9 | 56 | 20.305 | −44.99 |
 | 10 | 56 | 20.262 | −45.00 |
 
+## End guard and drift
+
+The headline baseline uses only the 10 s starting guard. Adding an end guard
+changes the mean by less than 0.03 dB:
+
+| start / end guard | gain | RSSI |
+|---|---|---|
+| 10 / 0 s | 20.486 dB | −44.74 dBm |
+| 10 / 10 s | 20.487 dB | −44.74 dBm |
+| 10 / 20 s | 20.488 dB | −44.74 dBm |
+| 10 / 30 s | 20.493 dB | −44.73 dBm |
+| 10 / 60 s | 20.505 dB | −44.72 dBm |
+
+The last 40 s is flat (gain 20.1–20.6 dB, RSSI −45.0 dBm), so there is no
+walk-in signature in the data. The drift is therefore real.
+
+The two captures are ~33 min apart. Within the C1 run the empty blocks fall
+from 23.38 to 21.76 dB; within this empty-only run the level falls at
+−0.06 dB/min. The empty-only start is ~24 min after C1 block 9 and is 1.3 dB
+lower; the 1.6 dB mean difference is consistent with the observed slow
+channel/AGC drift. RSSI moves the same way, so this is a link-level gain
+change, not a person-induced shadow.
+
 ## Comparison with the alternating run
 
 The empty blocks of `20261210_2114_alternating_A` (P1n C1 run) averaged
@@ -82,5 +105,6 @@ paired contrast; the separate baseline cannot be used to rescale it.
 
 The standalone rig now has a fresh empty-only baseline. Its absolute level is
 ~1.6 dB below the earlier alternating empty blocks and drifts ~0.7 dB over
-11 min, confirming that absolute thresholds are not portable. Use it for
-cross-session comparison only; keep **within-session pairing** for C1/L1/L2.
+11 min; a 20 s end guard changes the mean by <0.03 dB, so this is slow channel
+drift rather than end-of-run walking. Use it for cross-session comparison only;
+keep **within-session pairing** for C1/L1/L2.
