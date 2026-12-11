@@ -371,10 +371,14 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
    empty blocks and drifting −0.06 dB/min; a 20 s end guard changes it by
    <0.03 dB, so the drift is real. Next: **L1 motion on the final powerbank
    rig**, 5 cycles first (10 cycles/1200 s if matching the frozen L1). Set
-   `SESSION_COND_B` to `person_in_zone_moving`; keep the fixed 60 s schedule and
-   phone timer. Monitor the 4.3 V hama bank for resets/gaps (it is marginal);
-   4 MHz remains the operating point. The clone's RGB LED is not reliable. Do
-   not use the pre-fsync 0-byte soak files.
+   `SESSION_COND_B` to `person_in_zone_moving`; the **current source and flashed
+   build still have `person_in_zone_static`**, so change it and reflash before
+   the run. The first 10 s of every block is the in/out transition; analyse with
+   a 10 s start guard. Record whether the motion is the P1↔far-corner shuttle
+   or a steady node–AP walk. Keep the fixed 60 s schedule and phone timer.
+   Monitor the 4.3 V hama bank for resets/gaps (it is marginal); 4 MHz remains
+   the operating point. The clone's RGB LED is not reliable. Do not use the
+   pre-fsync 0-byte soak files.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
    same object-vs-empty data. The standalone rig now has C1 and empty baselines; an L1 motion
    repeat is the next standalone check.

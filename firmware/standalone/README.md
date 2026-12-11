@@ -171,7 +171,9 @@ tolerates them, but **decoupling (100 nF + 10 µF) is still not fitted**. Keep
 ### Self-scheduled sessions
 
 The firmware now runs a fixed 5 × 60 s `empty_room ↔ person_in_zone_static`
-session. Block 1 starts **60 s after reset**; start a 60 s repeating phone timer
+session. For L1, change `SESSION_COND_B` to `person_in_zone_moving` and
+reflash; the first 10 s of every block is the in/out transition, so use a 10 s
+start guard. Block 1 starts **60 s after reset**; start a 60 s repeating phone timer
 at power-on/RST. Each block is written to `schedule_<epoch>.csv` with exact
 `board_us` boundaries, so labels do not depend on the phone clock. Use a
 **two-sided 10 s guard** in analysis (40 s usable per block).
