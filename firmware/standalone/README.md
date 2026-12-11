@@ -180,6 +180,18 @@ The clone's labelled RGB LED did not respond reliably to 3.3 V data; do not
 depend on it. The phone timer is the cue. A one-shot LED test is available
 behind `LED_TEST` in `standalone_main.c` if the board is ever replaced.
 
+### Final powerbank rig
+
+Since 2026-12-11 the MB102 is removed: the SD 3V3 is taken from the ESP 3V3
+rail and the ESP runs from a hama powerbank (phone-app reading 4.3 V,
+~1.0 A / 4.4 W into the phone; the ESP draw is lower). The first C1 repeat on
+this topology reproduced a clear static effect, but the **gain sign flipped**
+relative to the wall-charger run while the **nsd drop stayed strong**
+(5/5, p = 0.0002). Treat the gain sign as non-portable; use the nsd/shape or a
+sign-agnostic detector. The 4.3 V reading is below USB spec, so watch for
+resets/gaps on long L1 runs. See
+`results/20261211_standalone_c1_powerbank/ANALYSIS.md`.
+
 After copying the SD files to the PC:
 
 ```bash
