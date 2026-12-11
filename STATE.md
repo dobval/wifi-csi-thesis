@@ -95,6 +95,23 @@ channel/AGC drift. Use this baseline for cross-session context only;
 within-session pairing remains mandatory. Full note:
 `results/20261210_standalone_empty/ANALYSIS.md`.
 
+**Standalone C1 on the final powerbank rig (2026-12-11).** ESP not moved; P1n
+(80 cm) unchanged. MB102 removed, SD 3V3 now from the ESP 3V3 rail, ESP on a
+hama powerbank (phone-app 4.3 V, ~1.0 A / 4.4 W into the phone after 30 s; PNY
+4.3 V, ~0.48 A / 2.1 W). 66,168 records, 659.2 s, 100.4 Hz, 3 gaps at board
+~50 s and ~63.8 s (outside the guarded blocks), 612 feature rows, 0
+non-finite. **10 s start guard** (transitions are the first 10 s of each
+block): gain **+0.865 dB** (sd 0.68, t = 2.84, p = 0.047, **5/5 positive**);
+nsd **−0.103** (sd 0.018, t = −12.68, p = 0.00022, **5/5 negative**); RSSI
++0.46 dB (n.s.). The **gain sign flipped** vs the wall-charger C1 (−2.00 dB),
+while the nsd drop is stronger and very consistent. Cause: the power/ground
+topology changed (MB102 removed, SD on ESP 3V3, powerbank) plus the day's
+multipath; a body can add or remove a multipath component, so the gain sign is
+not portable, but the channel-stabilisation (nsd) signature is. The 4.3 V
+powerbank reading is below USB spec; the hama bank completed 11 min but is
+marginal for long L1 runs. Full note:
+`results/20261211_standalone_c1_powerbank/ANALYSIS.md`.
+
 A **correctness bug was found and fixed**: the CSI buffer reports 64 slots but only **52 are
 real subcarriers** (slots 0 and 27–37 are always zero). Every earlier feature included the
 zeros, which inflated the shape correlations and produced the too strong "frequency-flat, CSI
@@ -345,19 +362,18 @@ Do not upgrade these mid-campaign; a toolchain change is a rig change (re-record
   reason 15 is 4-way handshake timeout, i.e. **wrong PSK**. Check `CONFIG_EXAMPLE_WIFI_PASSWORD` first.
 
 ## Next action
-1. **Standalone storage, C1 repeat and empty-only baseline are done.** The
-   16 GB FAT32 card verifies clean; the P1n C1 repeat is 5/5 negative at
-   −2.00 dB (p = 0.001). The empty-only baseline gives 20.49 dB / −44.74 dBm,
-   drifting −0.06 dB/min and sitting 1.6 dB below the alternating empty blocks;
-   a 20 s end guard changes it by <0.03 dB, so the difference is real slow
-   channel/AGC drift, not a walk-in artefact. Next: repeat **L1 motion** on the
-   standalone rig with within-session empty blocks. The firmware currently
-   hardcodes empty/static, so set `SESSION_COND_B` to `person_in_zone_moving`
-   and choose 5 cycles (quick repeat) or 10 cycles (1200 s, matching the frozen
-   L1). Keep the fixed 60 s schedule and phone timer. **4 MHz is the operating
-   point** (~29 KB/s needed vs ~250 KB/s available); decoupling and a 10 MHz
-   retry are optional. The clone's RGB LED is not reliable. The empty-only
-   capture has 4 ring-drop gaps and a relabelled schedule (`PROVENANCE.md`). Do
+1. **Standalone storage, C1 repeat, empty-only baseline and powerbank C1 are
+   done.** 16 GB FAT32 card clean. Wall-charger P1n C1: −2.00 dB (5/5 negative,
+   p = 0.001). Powerbank P1n C1: **+0.865 dB** (5/5 positive, p = 0.047) and
+   **nsd −0.103** (5/5 negative, p = 0.0002); the gain sign flipped with the
+   MB102→ESP-3V3/powerbank change, so use the sign-agnostic/nsd feature. The
+   empty-only baseline is 20.49 dB / −44.74 dBm, 1.6 dB below the alternating
+   empty blocks and drifting −0.06 dB/min; a 20 s end guard changes it by
+   <0.03 dB, so the drift is real. Next: **L1 motion on the final powerbank
+   rig**, 5 cycles first (10 cycles/1200 s if matching the frozen L1). Set
+   `SESSION_COND_B` to `person_in_zone_moving`; keep the fixed 60 s schedule and
+   phone timer. Monitor the 4.3 V hama bank for resets/gaps (it is marginal);
+   4 MHz remains the operating point. The clone's RGB LED is not reliable. Do
    not use the pre-fsync 0-byte soak files.
 2. **Frozen claims:** L1 motion and L2a object placement are in. Do not collect more of the
    same object-vs-empty data. The standalone rig now has C1 and empty baselines; an L1 motion
