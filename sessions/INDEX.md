@@ -30,6 +30,8 @@ still a valid record of a session that happened.
 | `20261210_2114_alternating_A` | 2026-12-10T19:14:49Z | `alternating` | `empty_room / person_in_zone_static` | 663 s | 66,400 | 260 cm | complete |
 | `20261210_2147_empty_room_A` | 2026-12-10T19:47:35Z | `empty_room` | `empty_room` | 662 s | 66,217 | 260 cm | complete |
 | `20261211_1503_alternating_A` | 2026-12-11T13:03:54Z | `alternating` | `empty_room / person_in_zone_static` | 659 s | 66,168 | 260 cm | complete |
+| `20261216_1425_alternating_A` | 2026-12-16T12:25:34Z | `alternating` | `empty_room / person_in_zone_moving` | 658 s | 65,873 | 260 cm | complete |
+| `20261217_1526_alternating_A` | 2026-12-17T13:26:29Z | `alternating` | `empty_room / person_in_zone_moving` | 659 s | 66,004 | 260 cm | complete |
 
 The `node→AP` column is the **ESP↔AP link length**, not the subject
 distance. The controlled positions are **P1 (~120 cm from the node)**
@@ -47,6 +49,7 @@ using the session:
 - `20261128_2208_alternating_A`
 - `20261201_2002_alternating_A`
 - `20261210_2147_empty_room_A`
+- `20261217_1526_alternating_A`
 
 ## Reading the status
 

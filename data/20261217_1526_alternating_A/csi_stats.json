@@ -1,0 +1,150 @@
+{
+  "source_tag": "1797513989",
+  "source_bin": "<csi_16gb>/csi_1797513989.bin",
+  "source_bin_sha256": "4472cc64a1b8f8b45b077f5fc59d30a481fbb279b30eea5e9db63255a5c32407",
+  "records": 66004,
+  "seq_first": 0,
+  "seq_last": 66050,
+  "seq_gaps": 2,
+  "gap_details": [
+    {
+      "prev_seq": 2650,
+      "next_seq": 2696,
+      "missing": 45,
+      "board_s": 39.087
+    },
+    {
+      "prev_seq": 2696,
+      "next_seq": 2699,
+      "missing": 2,
+      "board_s": 39.116
+    }
+  ],
+  "board_span_s": 658.7,
+  "mean_rate_hz": 100.2,
+  "feat_rows": 654,
+  "feat_nonfinite": 0,
+  "clock_rows": 654,
+  "csi_span_s": 658.7,
+  "csi_rows": 66004,
+  "elapsed_s": 658.7,
+  "block_s": 60,
+  "cycles": 5,
+  "guard_s": 10.0,
+  "block_order_verified": {
+    "block1_empty_moving_predictions": 0,
+    "block1_guard_windows": 50,
+    "block2_moving_predictions": 49,
+    "block2_guard_windows": 50,
+    "conclusion": "empty_room first after 60 s pre-roll; labels stand"
+  },
+  "live_decisions": 645,
+  "live_guard_one_sided": {
+    "correct": 497,
+    "labelled": 498,
+    "accuracy": 0.9979919678714859
+  },
+  "live_guard_two_sided": {
+    "correct": 398,
+    "labelled": 399,
+    "accuracy": 0.9974937343358395
+  },
+  "live_errors": [
+    {
+      "block": 2,
+      "condition": "person_in_zone_moving",
+      "board_s": 142.93,
+      "motion_prob": 0.179688,
+      "nsd10": 0.368903
+    }
+  ],
+  "raw_l1_paired_motion_minus_empty": {
+    "delta_nsd": {
+      "n": 5,
+      "mean": 0.15209718785039722,
+      "sd": 0.009402952780125016,
+      "se": 0.004205128321116034,
+      "t": 36.16945221068328,
+      "p": 3.3792473789380376e-06,
+      "same_sign": 5,
+      "p_sign": 0.0625,
+      "sign": "5/5"
+    },
+    "delta_bp_motion": {
+      "n": 5,
+      "mean": 0.15330966764384865,
+      "sd": 0.0067729083883222045,
+      "se": 0.0030289367123333983,
+      "t": 50.61501186855227,
+      "p": 8.53302621213965e-07,
+      "same_sign": 5,
+      "p_sign": 0.0625,
+      "sign": "5/5"
+    },
+    "delta_bp_slow": {
+      "n": 5,
+      "mean": 0.07426403922681421,
+      "sd": 0.009079720667669537,
+      "se": 0.004060574525923772,
+      "t": 18.289047215533937,
+      "p": 5.229961631963228e-05,
+      "same_sign": 5,
+      "p_sign": 0.0625,
+      "sign": "5/5"
+    },
+    "delta_gain_db": {
+      "n": 5,
+      "mean": 0.08886260171853806,
+      "sd": 0.22079450355343092,
+      "se": 0.09874230380075807,
+      "t": 0.8999445860392801,
+      "p": 0.419030840645558,
+      "same_sign": 4,
+      "p_sign": 0.375,
+      "sign": "4/5"
+    },
+    "delta_rssi": {
+      "n": 5,
+      "mean": 0.12754649579824787,
+      "sd": 0.07417724292616484,
+      "se": 0.033173071513284,
+      "t": 3.8448805003532,
+      "p": 0.0183820324427832,
+      "same_sign": 5,
+      "p_sign": 0.0625,
+      "sign": "5/5"
+    }
+  },
+  "nsd_effect": 0.15209718785039722,
+  "nsd_sd": 0.009402952780125016,
+  "nsd_t": 36.16945221068328,
+  "nsd_p": 3.3792473789380376e-06,
+  "nsd_sign": "5/5",
+  "bp_motion_effect": 0.15330966764384865,
+  "bp_motion_sd": 0.0067729083883222045,
+  "bp_motion_t": 50.61501186855227,
+  "bp_motion_p": 8.53302621213965e-07,
+  "bp_motion_sign": "5/5",
+  "bp_slow_effect": 0.07426403922681421,
+  "bp_slow_sd": 0.009079720667669537,
+  "bp_slow_t": 18.289047215533937,
+  "bp_slow_p": 5.229961631963228e-05,
+  "bp_slow_sign": "5/5",
+  "gain_effect": 0.08886260171853806,
+  "gain_sd": 0.22079450355343092,
+  "gain_t": 0.8999445860392801,
+  "gain_p": 0.419030840645558,
+  "gain_sign": "4/5",
+  "rssi_effect": 0.12754649579824787,
+  "rssi_sd": 0.07417724292616484,
+  "rssi_t": 3.8448805003532,
+  "rssi_p": 0.0183820324427832,
+  "rssi_sign": "5/5",
+  "firmware": "standalone self-scheduled L1 live-inference (TFLM int8 MLP 9-8-1)",
+  "image_sha256_note": "live build at capture time not embedded; final default build later 949,936 B",
+  "power": "hama powerbank (final rig topology)",
+  "node_ap_cm": 260,
+  "node_height_cm": 88,
+  "subject_position": "P1n (80 cm)\u2192other room edge",
+  "motion_protocol": "back-and-forth traverse P1n (80 cm) to other room edge through ESP-AP path, ~10 s/pass"
+}

@@ -21,7 +21,7 @@ deliverable; failure at the higher rung erases nothing below it.
 
 | Rung | Claim | Evidence status (memo) | Role in thesis |
 |---|---|---|---|
-| L1 | Detect human motion in the room | **Detected** in one 1200 s session: 10/10 cycles, p < 1e−5 on gain-normalised temporal sd and 0.1–5 Hz band power; mean gain is weak. The protocol is a P1↔far-corner shuttle, not a steady walk-through | Primary positive deliverable; person-specific |
+| L1 | Detect human motion in the room | **Detected** in the 2026-12-02 1200 s session (10/10 cycles, p < 1e−5 on gain-normalised temporal sd and 0.1–5 Hz band power; mean gain weak) and repeated untethered on the final powerbank rig (2026-12-16, 5/5 cycles, 0 gaps). Protocol: back-and-forth traverse at ~10 s per pass from the near-field mark to the far room edge, not a standardised steady walk-through (endpoint P1 120 cm in 2026-12-02; P1n 80 cm in 2026-12-16) | Primary positive deliverable; person-specific |
 | L2 | Detect an object placed on the AP–ESP link | **Within-session detection positive** in 4/4 object sessions (5/5 cycles each, p ≤ 0.022; 0.6–7.3 dB). The empty baseline shifts ~9 dB between sessions, so an absolute threshold is not portable. Rearrangement (object A vs object B) is not yet tested | Thesis centerpiece: environmental change detection, not person-specific |
 
 **Control C1 — stationary person vs empty room.** With the node 260 cm from the
@@ -44,8 +44,20 @@ absolute thresholds are not portable. The chair at 80 cm is comparable to C1 at
 10/10 on gain-normalised temporal sd (+0.042, t = 16.47), 0.5–5 Hz band power
 (+0.043, t = 11.04), and 0.1–0.5 Hz band power (+0.065, t = 15.04), all
 p < 1e−5. Mean gain is weak (−0.155 dB, 9/10). A 10 s sliding window is enough
-for perfect separation; 2 s is not. The protocol is a P1↔far-corner shuttle,
-not a steady walk-through; a standardised walk-through is optional.
+for perfect separation; 2 s is not. The protocol is a back-and-forth traverse
+at ~10 s per pass from the near-field mark to the far room edge, not a
+standardised steady walk-through; the 2026-12-02 near-field endpoint was P1
+(120 cm) and the far endpoint was the room corner. A standardised steady
+walk-through is optional.
+
+**L1 standalone repeat (2026-12-16).** A complete 5-cycle untethered run on the
+final powerbank rig (10 blocks, 0 sequence gaps, 100.1 Hz) used the same
+traverse class from P1n (80 cm) to the other room edge at ~10 s per pass.
+Motion vs empty is 5/5 on nsd (+0.103, t = 19.98, p = 3.7e−5), 0.5–5 Hz band
+power (+0.118, t = 33.60, p < 1e−5), and 0.1–0.5 Hz band power (+0.090,
+t = 17.00, p = 7.0e−5); mean gain is flat (−0.014 dB, n.s.). The P1/P1n
+endpoint difference is geometry, not a different methodology. Full note:
+`results/20261216_standalone_l1_powerbank/ANALYSIS.md`.
 
 **Worst case, by design.** If L2 comes back negative, the thesis still holds:
 L1 lands as a positive result, C1 characterises the near-field detector, and L2

@@ -169,9 +169,11 @@ hands, pockets or height mid-session is a rig change, not a habit.
 - steady pace along the node–AP line, past P1, ~1 m/s
 - same direction each pass, or alternate and note it
 - do not stop inside the zone or turn sharply at the ends
-- the 2026-12-02 L1 session instead used a P1 ↔ far-corner shuttle at ~10 s
-  intervals; that is a different motion protocol. Record the actual path in
-  `session.md`; a standardised walk-through is optional, not assumed.
+- the 2026-12-02 L1 session instead used a back-and-forth traverse from P1
+  (120 cm) to the far room corner at ~10 s intervals; the 2026-12-16
+  standalone run used the same traverse class from **P1n (80 cm) to the other
+  room edge** at ~10 s per pass. Record the actual endpoints and path in
+  `session.md`; a standardised steady walk-through is optional, not assumed.
 
 **`person_out_of_zone`:**
 - seated on the sofa at P3, same cushion, same orientation, facing the same way

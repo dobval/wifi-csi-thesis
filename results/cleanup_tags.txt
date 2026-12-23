@@ -1,0 +1,7 @@
+# SD boot-artifact tags deleted from the card on 2026-12-22.
+# These were tiny capture attempts created when the live ESP was plugged into
+# the PC (no measured blocks); they are not part of any session.
+# Cleanup result: CLEANUP_DONE,10,10,0 (10 files deleted, 0 failed); audit log
+# remains at /sdcard/cleanup.log (681 B).
+1797514706
+1797515395

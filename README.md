@@ -32,7 +32,7 @@ erases nothing below it.
 
 | Rung | Claim | Status |
 |---|---|---|
-| **L1** | Detect human motion in the room | **detected** in one 1200 s session: 10/10 cycles, p < 1e−5 on gain-normalised temporal sd and 0.1–5 Hz band power; mean gain is weak. Protocol is a P1↔far-corner shuttle, not a steady walk-through. |
+| **L1** | Detect human motion in the room | **detected** in the 2026-12-02 1200 s session (10/10 cycles, p < 1e−5 on gain-normalised temporal sd and 0.1–5 Hz band power; mean gain weak) and repeated untethered on the final powerbank rig (2026-12-16, 5/5 cycles, 0 gaps). Protocol: back-and-forth traverse at ~10 s per pass from the near-field mark to the far room edge, not a standardised steady walk-through (endpoint P1 120 cm in 2026-12-02; P1n 80 cm in 2026-12-16). |
 | **L2** | Detect an object placed on the AP–ESP link (`empty_room ↔ object_in_zone`) | **within-session detection positive** in 4/4 object sessions, 5/5 cycles each, p ≤ 0.022; effect 0.6–7.3 dB. The empty baseline shifts ~9 dB between sessions, so an absolute threshold is not portable. Rearrangement (object A vs object B) is not yet tested. |
 
 **Control C1 — stationary person vs empty room.** With the node 260 cm from the
@@ -61,12 +61,48 @@ person-specific detection. Full note:
 `results/20261201_object_probe/ANALYSIS.md`.
 
 **L1 motion result (2026-12-02).** One 1200 s capture, 10 cycles. The person
-moved through P1 and back to the farthest corner at ~10 s intervals. Motion
-separates from empty **10/10 cycles** on gain-normalised temporal sd
-(+0.042, t = 16.47), 0.5–5 Hz band power (+0.043, t = 11.04), and 0.1–0.5 Hz
-band power (+0.065, t = 15.04), all p < 1e−5. Mean gain moves only −0.155 dB
-(9/10). A **10 s sliding window** is enough for perfect separation; 2 s is not.
-Full note: `results/20261202_l1_motion/ANALYSIS.md`.
+made a back-and-forth traverse from P1 (120 cm) to the far room corner at ~10 s
+intervals. Motion separates from empty **10/10 cycles** on gain-normalised
+temporal sd (+0.042, t = 16.47), 0.5–5 Hz band power (+0.043, t = 11.04), and
+0.1–0.5 Hz band power (+0.065, t = 15.04), all p < 1e−5. Mean gain moves only
+−0.155 dB (9/10). A **10 s sliding window** is enough for perfect separation;
+2 s is not. Full note: `results/20261202_l1_motion/ANALYSIS.md`.
+
+**Edge AI and retrospective visualisation (2026-12-16).** A 9–8–1 int8
+TFLite Micro MLP runs on the ESP32-S3 from a 10 s window of on-device 1 Hz
+features (2,264 B model, 1,004 B tensor arena, 21.7 µs/inference). Trained on
+the 2026-12-02 session, it reaches **100%** on the held-out 2026-12-16
+standalone windows (310/310; 155 empty / 155 moving). The logger writes compact
+1 Hz `decision_<epoch>.csv` logs, and a single local retrospective viewer
+plays any session (`python3 tools/radar_app.py` → http://127.0.0.1:8765/;
+one app auto-discovers all past/future captures, with polar subcarrier
+activity, timeline and waterfall). An experimental adaptive live page
+(`/live`) can stream 1 Hz features from the board when built with
+`LIVE_TELEMETRY=1` and the server is given `--live-host <esp-ip>`; it
+calibrates an empty-room baseline for the current room and shows adaptive
+activity confidence. Real-world use cases
+(privacy-preserving occupancy/energy management, ambient activity/change
+monitoring, untethered edge nodes), the 2025–2026 Edge AI/TinyML context and
+the roadmap are in `docs/edge_ai_radar.md`.
+
+**L1 standalone repeat (2026-12-16).** A complete 5-cycle untethered run on the
+final powerbank rig (10 blocks, **0 sequence gaps**, 100.1 Hz) used the same
+back-and-forth traverse class from **P1n (80 cm)** to the other room edge at
+~10 s per pass. Motion separates from empty **5/5 cycles** on nsd (+0.103,
+t = 19.98, p = 3.7e−5), 0.5–5 Hz band power (+0.118, t = 33.60, p < 1e−5), and
+0.1–0.5 Hz band power (+0.090, t = 17.00, p = 7.0e−5); mean gain is flat
+(−0.014 dB, n.s.). The near-field endpoint difference (P1 vs P1n) is recorded
+geometry, not a different methodology. Full note:
+`results/20261216_standalone_l1_powerbank/ANALYSIS.md`.
+
+**Live on-device TinyML L1 (2026-12-17).** First live (non-replay) capture on
+the final powerbank rig: 66,004 records, 2 pre-roll gaps, live `decision.csv`
+645 rows. The on-device int8 model scores **497/498 = 99.80%** on guarded
+windows (one false negative, zero false positives); raw features are 5/5
+positive (nsd +0.152, 0.5–5 Hz +0.153, 0.1–0.5 Hz +0.074). Block-order
+uncertainty was resolved from the log (block 1 0/50 moving, block 2 49/50):
+the run followed the empty-first 60 s pre-roll. Full note:
+`results/20261217_standalone_l1_live/ANALYSIS.md`.
 
 > **Correction (2026-11-28).** The CSI buffer reports 64 slots but only **52 are
 > real subcarriers** (slots 0 and 27–37 are always zero). Earlier analyses
@@ -86,7 +122,7 @@ Full note: `results/20261202_l1_motion/ANALYSIS.md`.
 | `data/` | **metadata** for every capture: protocol, stats, integrity manifest, clock sidecar |
 | `sessions/INDEX.md` | generated index of every session and its status |
 | `results/` | analysis write-ups, one folder per investigation |
-| `docs/` | floor plan (`layout.md`), the L2 object-test protocol (`object_test.md`), the standalone-device plan (`standalone_device.md`), and rig documentation |
+| `docs/` | floor plan (`layout.md`), the L2 object-test protocol (`object_test.md`), the standalone-device plan (`standalone_device.md`), the Edge AI/TinyML + visualisation plan (`edge_ai_radar.md`), and rig documentation |
 
 ## Read this first
 
@@ -114,6 +150,9 @@ committed:
   alternating `schedule.csv` block boundaries. Both are small, carry no MAC, and
   are needed to re-align or re-analyse a session on a fresh clone
 - `sdkconfig` is gitignored because it contains the Wi-Fi password
+- Live telemetry (`results/**/*.jsonl`) and per-second activity traces
+  (`data/**/decision*.csv`, `results/**/decision*.csv`) stay local. The repository
+  includes summaries such as `results/live_demo/ANALYSIS.md`.
 
 ## If you clone this repo
 
@@ -184,6 +223,12 @@ python3 tools/plot_results.py                   # regenerate results/figures/
 | `csi_common.py` | shared loader and the 52-of-64 valid-subcarrier mask |
 | `render_plan.py` | ASCII floor plan from `docs/layout-source.json` |
 | `index_sessions.py` | regenerate `sessions/INDEX.md` |
+| `radar_app.py` | local server for retrospective playback (`/`) and experimental live telemetry (`/live`, `--live-host`); `--root` also lists SD dump folders (`csi_<tag>.bin` + `schedule_<tag>.csv`) |
+| `radar_viewer.html` / `radar_live.html` | single retrospective frontend / experimental adaptive live frontend |
+| `replay_tinyml.py` | host mirror of the on-device feature/model pipeline |
+| `train_l1_tinyml.py` | train/export the 9–8–1 int8 TFLite Micro model |
+| `serial_sd_dump.py` | serial SD list/dump/cleanup receiver |
+| `eval_adaptive_live.py` | offline simulation of the adaptive live score on labelled sessions |
 
 ## Pinned versions
 
