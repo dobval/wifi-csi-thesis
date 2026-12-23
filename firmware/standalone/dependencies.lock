@@ -9,6 +9,30 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 0.5.3
+  espressif/esp-nn:
+    component_hash: 8fbf80c68542745b9fe5b83f50f10c724b319fbb1e06becb78be7810ef54952a
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.1'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 1.6.0
+  espressif/esp-tflite-micro:
+    component_hash: 32d270adbc2b824c37c913e0ffc08f2ff965871cd403ab2be001e809e2069f41
+    dependencies:
+    - name: espressif/esp-nn
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.5.0
+    - name: idf
+      require: private
+      version: '>=5.1'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.4.4
   espressif/esp_csi_gain_ctrl:
     component_hash: 2700b6625343916dfb721af42131857b3e387dbbb9cc1df569128525c8b05f8e
     dependencies:
@@ -46,9 +70,10 @@ dependencies:
       type: idf
     version: 5.3.6
 direct_dependencies:
+- espressif/esp-tflite-micro
 - espressif/esp_csi_gain_ctrl
 - espressif/led_strip
 - idf
-manifest_hash: 372b48e345f0107e4067e993f3bdeb3fb83304e164e4527da3253e416c2f5123
+manifest_hash: a8a4f738475d3877fbeae875a91c49bcf7f3baa12d330ec0da385079a586b157
 target: esp32s3
 version: 2.0.0

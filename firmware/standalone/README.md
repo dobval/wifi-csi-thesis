@@ -1,9 +1,9 @@
-# Standalone CSI logger (ESP32-S3)
+# Standalone CSI logger and TinyML detector (ESP32-S3)
 
-This is the first standalone build: Wi-Fi CSI capture to microSD plus a 1 Hz
-feature stream. No PC, no on-device inference yet. It is a **new rig**: the
-powerbank/SD wiring changes the channel, so re-tape and re-record the empty
-baseline before comparing it with the PC-powered captures.
+Wi-Fi CSI capture to microSD + 1 Hz feature stream, 1 Hz on-device int8 motion
+inference, optional offline replay, and an experimental live TCP telemetry
+mode. The powerbank/SD wiring changes the channel: re-tape and re-record the
+empty baseline before comparing with PC-powered captures.
 
 ## Pin map — verified against the ESP32-S3-DevKitC-1 header tables
 
@@ -74,7 +74,8 @@ On the SD card, one folder per boot is not created; the files share a timestamp:
 | `csi_<epoch>.bin` | raw CSI records, packed `csi_record_t` (see below) |
 | `feat_<epoch>.csv` | 1 Hz features: `unix_s,board_us,seq,rssi,gain,nsd,mean0..51,sd0..51` |
 | `clock_<epoch>.csv` | `unix_s,board_us,seq` at 1 Hz, for alignment |
-| `meta_<epoch>.txt` | firmware, pin map, start time, struct size |
+| `decision_<epoch>.csv` | 1 Hz L1 TinyML output after the 10 s window fills: nine features, `motion_prob`, `motion` (0/1) |
+| `meta_<epoch>.txt` | firmware, pin map, start time, struct size, model/window metadata |
 
 If SNTP is not synced, `unix_s` is 0 and the board timer is the only clock; the
 filename tag is a random boot tag (so boots do not overwrite each other), and
@@ -130,8 +131,86 @@ For each 1 s window, over the 52 valid subcarriers:
 - `mean0..51`, `sd0..51` are the per-subcarrier values;
 - `rssi` is the mean of the record RSSI.
 
-The 10 s L1 feature (for the later detector) is computed on the PC for now; the
-1 Hz stream is the on-device building block.
+The 10 s L1 features are computed on the device (see below); the 1 Hz stream
+remains the building block.
+
+## On-device L1 TinyML
+
+A 9–8–1 int8 MLP runs through TFLite Micro (`espressif/esp-tflite-micro`,
+ESP-NN enabled) on the 10 s ring of 1 s frames. It is trained only on the
+2026-12-02 PC session and reaches 100% on the held-out 2026-12-16 standalone
+session (see `results/20261216_tinyml_l1/ANALYSIS.md`). Measured on Rig A:
+2,264 B model, 1,004 B tensor arena, 21.7 µs/inference.
+
+- `main/l1_tinyml_model.h` — generated C model array + standardisation
+  constants (`tools/train_l1_tinyml.py` regenerates it).
+- `main/l1_motion_model.{h,cpp}` — TFLite Micro wrapper.
+- Live sessions log `decision_<epoch>.csv` at 1 Hz once the ring fills; raw
+  CSI is unchanged.
+- **Replay mode:** build with a tag (edit `REPLAY_TAG` in
+  `standalone_main.c` or pass a compile definition), flash, and boot with the
+  SD card inserted. It reads `/sdcard/csi_<tag>.bin`, runs the same feature /
+  model path on record timestamps, writes `decision_replay_<tag>.csv`, and
+  streams `DEC,...` rows over UART. The replay build also runs a 4-vector
+  model self-test + timing on UART even without an SD card. It waits 2 s before
+  mounting the card and logs the SD rail voltage; a mount timeout with the card
+  inserted points to seating/SPI wiring or the 3V3 rail.
+- Host mirror: `tools/replay_tinyml.py <session>` reproduces the on-device
+  inference and writes decision CSVs. Retrospective viewer: single reusable
+  app `python3 tools/radar_app.py` + `tools/radar_viewer.html` (auto-discovers
+  all sessions and decision logs; no per-recording HTML).
+
+The model fits in flash; no PSRAM is needed and model files are not executed
+from SD. The SD card stores raw/feature/decision/replay logs.
+
+### Experimental live telemetry (`LIVE_TELEMETRY`, default 0)
+
+For the adaptive live demo, compile with `LIVE_TELEMETRY=1` (optionally
+`LIVE_SKIP_SD=1` to run with no SD logging; useful on the marginal SD rail or
+on the powerbank). The default source values stay `0`/`0` so validated logs are
+unaffected.
+
+- The ESP serves a TCP stream on port 8080; the host connects outbound, so no
+  inbound host port/firewall change is required.
+- Start the host server with `python3 tools/radar_app.py --live-host <esp-ip>`
+  and open `http://127.0.0.1:8765/live` (the recording player remains at `/`).
+- Each 1 Hz packet is 240 bytes: magic/version/flags/seq, unix_s, board_ms,
+  RSSI, gain, nsd, fixed-model probability and 52 per-subcarrier `sd/mean`
+  activity values.
+- On the live page, opening/reloading, pressing **Calibrate 5 s**, or a
+  board reboot/powerbank switch (`board_ms` rollback) runs a **7 s transition**
+  (leave the room; frames discarded) followed by **5 s of empty-room
+  calibration**. The adaptive score then uses the trailing 10 s
+  mean `nsd` against that baseline and slowly adapts while confidently quiet;
+  status shows TRANSITION / CALIBRATING / QUIET / ACTIVITY / LOW CONFIDENCE.
+  The fixed int8 model tile is shown separately and is not adapted, so it can
+  be wrong in a new room.
+- `LIVE_SKIP_SD=1` also skips the 11-minute block schedule and runs
+  continuous CSI, so the live demo does not stop after one protocol cycle.
+- Host runs log frames/events to `results/live_demo/live_session.jsonl`; the
+  page's **Mark** button records a timestamped event in that file. The server
+  reconnects automatically after an ESP reset.
+- This is experimental room-A evidence: offline simulation on the two L1 rig
+  sessions scores 100.00% and 97.87% guarded frames; cross-room validation and a
+  telemetry A/B test are still to do.
+  Telemetry uses the Wi-Fi radio and USB tethering changes coupling, so keep
+  lab validation captures on the default build.
+
+### SD serial maintenance (`SD_DUMP_MODE`, default 0)
+
+Compile-time maintenance mode for extraction/cleanup without removing the card:
+
+- `SD_DUMP_TAG=""`: list files (`LIST,<name>,<size>` … `LIST_DONE`).
+- `SD_DUMP_TAG="<tag>"`: stream matching files over UART as
+  `FILE_BEGIN,<name>,<size>` + raw bytes + `FILE_END,<name>,<size>,<crc32>`.
+- `SD_CLEANUP_TAGS="tag1,tag2"`: delete matching boot-artifact tags and append
+  audit lines to `/sdcard/cleanup.log`, printing `CLEANUP_*` over UART.
+
+Host receiver: `python3 tools/serial_sd_dump.py --out-dir ~/csi_16gb`
+(CRC-verifies and writes files). Raw binary streaming needs the dump build to
+use LF stdout line endings (`CONFIG_NEWLIB_STDOUT_LINE_ENDING_LF=y`); the
+default build keeps CRLF for readable logs, so restore it after extraction.
+The task runs in a dedicated 12 KB task; mount waits 2 s for the card.
 
 ## Bring-up status (2026-12-09)
 
@@ -170,13 +249,17 @@ tolerates them, but **decoupling (100 nF + 10 µF) is still not fitted**. Keep
 
 ### Self-scheduled sessions
 
-The firmware now runs a fixed 5 × 60 s `empty_room ↔ person_in_zone_static`
-session. For L1, change `SESSION_COND_B` to `person_in_zone_moving` and
-reflash; the first 10 s of every block is the in/out transition, so use a 10 s
-start guard. Block 1 starts **60 s after reset**; start a 60 s repeating phone timer
+The firmware now runs a fixed 5 × 60 s `empty_room ↔ person_in_zone_moving`
+session (L1 build, flashed 2026-12-11). The first 10 s of every block is the
+in/out transition, so use a 10 s start guard. Block 1 starts **60 s after
+reset**; start a 60 s repeating phone timer
 at power-on/RST. Each block is written to `schedule_<epoch>.csv` with exact
 `board_us` boundaries, so labels do not depend on the phone clock. Use a
 **two-sided 10 s guard** in analysis (40 s usable per block).
+
+Flashing hard-resets the board, and the firmware then starts a session
+automatically. Any capture made while setting up on the bench is unlabelled:
+delete it from the card before the real run.
 
 The clone's labelled RGB LED did not respond reliably to 3.3 V data; do not
 depend on it. The phone timer is the cue. A one-shot LED test is available
@@ -203,22 +286,16 @@ python3 tools/check_standalone.py /path/to/copied/sdcard [--tag <epoch>]
 It reports the raw record count, sequence gaps, board span, mean rate, feature
 rows and non-finite values. `gaps=0` and `non-finite rows=0` is the pass.
 
-## Bring-up checklist
+## Operational checklist
 
-- [x] SD breakout is 3.3 V; CS has a 10 kΩ pull-up.
-- [x] Wiring matches the table; continuity checked.
-- [x] Card is FAT32 and mounts; `sdmmc_card_print_info` shows the card.
-- [x] 400 s capture has `seq` contiguous in the raw file (40,423 records, 0 gaps).
-- [x] `feat_*.csv` has one row per second and finite values.
-- [ ] Optional: fit 100 nF + 10 µF and try 10 MHz only if 4 MHz becomes
-      unreliable. 4 MHz is the planned operating clock.
-- [ ] Run on the powerbank (no PC), re-tape, and record a fresh empty baseline.
-- [ ] Compare the standalone empty gain with the PC-powered baseline; if it
-      moved, the cable/powerbank/SD module is part of the channel. Say so.
+- [x] 16 GB FAT32 card mounts at 4 MHz; `check_standalone.py` passes on a
+      400 s capture (`seq` gaps 0, finite feature rows).
+- [x] Final powerbank rig validated on L1 (2026-12-16/17, ~11 min, no gaps).
+- [ ] Before moving the rig: re-tape, record a fresh empty baseline and note
+      the channel change in `PROVENANCE.md`.
+- [ ] Optional: fit 100 nF + 10 µF decoupling before trying 10 MHz;
+      4 MHz remains the operating point.
 
-## Why this order
-
-The PC capture is the known-good reference. The standalone build first
-reproduces the raw stream and the 1 Hz features; only then should the 10 s L1
-threshold or a TinyML model be added. L2 is a relative gain/shape threshold, not
-a learned model.
+L2 is a relative gain/shape threshold, not a learned model. Keep the default
+build for labelled captures; the live-demo build is a separate, unvalidated
+mode.

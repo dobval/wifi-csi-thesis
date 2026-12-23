@@ -1,0 +1,101 @@
+{
+  "train_session": "20261202_1707_alternating_A",
+  "val_session": "20261216_1425_alternating_A",
+  "window_s": 10,
+  "features": [
+    "nsd10",
+    "nsd1_mean",
+    "nsd1_std",
+    "nsd1_min",
+    "nsd1_max",
+    "nsd1_range",
+    "nsd1_slope",
+    "nsd1_last_minus_mean",
+    "nsd1_last_minus_first"
+  ],
+  "model": "MLP 9-8-1 relu/sigmoid, int8 TFLite Micro",
+  "tflite_bytes": 2264,
+  "ops": [
+    "FULLY_CONNECTED",
+    "FULLY_CONNECTED",
+    "LOGISTIC",
+    "DELEGATE"
+  ],
+  "input_quant": {
+    "scale": 0.0557800829410553,
+    "zero_point": -15
+  },
+  "output_quant": {
+    "scale": 0.00390625,
+    "zero_point": -128
+  },
+  "feature_mean": [
+    0.3733382523059845,
+    0.3630499541759491,
+    0.024871572852134705,
+    0.33119139075279236,
+    0.4130099415779114,
+    0.08181843906641006,
+    -0.0005603329627774656,
+    -0.0017404186073690653,
+    -0.004559559281915426
+  ],
+  "feature_scale": [
+    0.022073104977607727,
+    0.014273266308009624,
+    0.02496703714132309,
+    0.02742307074368,
+    0.06439360976219177,
+    0.08337679505348206,
+    0.00417814077809453,
+    0.03503775596618652,
+    0.05210589990019798
+  ],
+  "train_pc": {
+    "n": 220,
+    "tn": 110,
+    "fp": 0,
+    "fn": 0,
+    "tp": 110,
+    "accuracy": 1.0
+  },
+  "val_st": {
+    "n": 310,
+    "tn": 155,
+    "fp": 0,
+    "fn": 0,
+    "tp": 155,
+    "accuracy": 1.0
+  },
+  "val_st_float": {
+    "tn": 155,
+    "fp": 0,
+    "fn": 0,
+    "tp": 155,
+    "accuracy": 1.0
+  },
+  "val_st_quant": {
+    "tn": 155,
+    "fp": 0,
+    "fn": 0,
+    "tp": 155,
+    "accuracy": 1.0
+  },
+  "locv_pc": {
+    "cycles": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.9545454545454546,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "mean": 0.9954545454545455
+  },
+  "tf_version": "2.22.0",
+  "seed": 0
+}

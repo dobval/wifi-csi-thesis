@@ -49,6 +49,9 @@ venv/
 data/**/*.csv
 data/**/*.log
 results/**/*.log
+results/**/*.jsonl
+# Per-second activity and prediction traces stay local, including replay exports.
+results/**/decision*.csv
 
 # ...but the small alignment sidecar is metadata, not raw capture: keep it so a
 # session can be re-aligned to wall-clock without the 13 MB payload.
