@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSI Activity</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(15, 23, 42, 0.88);
+    --line: rgba(148, 163, 184, 0.18);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --orange: #fb923c;
+    --magenta: #e879f9;
+    --lime: #a3e635;
+    --emerald: #34d399;
+    --rose: #fb7185;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 700px at 12% -10%, rgba(56, 189, 248, 0.11), transparent 60%),
+      radial-gradient(1000px 600px at 100% 0%, rgba(232, 121, 249, 0.09), transparent 55%),
+      var(--bg);
+  }
+  .topbar {
+    padding: 24px 30px 12px; display: flex; justify-content: space-between;
+    align-items: flex-end; gap: 24px; flex-wrap: wrap;
+  }
+  .eyebrow {
+    color: var(--cyan); font-size: 11px; font-weight: 750; letter-spacing: 0.14em;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  h1 { margin: 0; font-size: clamp(25px, 3vw, 36px); font-weight: 750; letter-spacing: -0.025em; }
+  .sub { color: var(--muted); margin-top: 7px; font-size: 13.5px; line-height: 1.45; }
+  .nav-live { color: var(--cyan); font-size: 11px; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; }
+  .nav-live:hover { text-decoration: underline; }
+  .session-picker { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 280px; max-width: 100%; }
+  .session-picker label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  #session-select { min-width: 310px; max-width: 100%; font-weight: 600; padding: 9px 12px; }
+  #load-status { color: var(--muted); font-size: 11.5px; text-align: right; min-height: 15px; }
+  main { padding: 8px 30px 40px; display: grid; gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28); padding: 16px 18px;
+    backdrop-filter: blur(8px);
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .head-left { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .card-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: #cbd5e1; }
+  .hint { color: var(--muted); font-size: 11.5px; }
+  .top { display: grid; grid-template-columns: minmax(300px, 1.12fr) minmax(340px, 0.88fr); gap: 16px; align-items: stretch; }
+  @media (max-width: 1020px) { .top { grid-template-columns: 1fr; } }
+  .radar-card { display: flex; flex-direction: column; }
+  #radar { width: 100%; aspect-ratio: 1 / 1; max-height: 560px; display: block; margin: 0 auto; }
+  .radar-legend { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 11.5px; margin-top: 6px; flex-wrap: wrap; }
+  .side { display: flex; flex-direction: column; gap: 16px; height: 100%; }
+  .status-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 999px;
+    font-weight: 750; letter-spacing: 0.06em; font-size: 12px; border: 1px solid transparent;
+  }
+  .pill.model-motion { background: rgba(163, 230, 53, 0.13); color: #bef264; border-color: rgba(163, 230, 53, 0.36); }
+  .pill.model-empty { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.3); }
+  .pill.guard { background: rgba(148, 163, 184, 0.10); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.25); }
+  .pill.prelude { background: rgba(148, 163, 184, 0.08); color: #94a3b8; border-color: rgba(148, 163, 184, 0.2); }
+  .time-code { font-variant-numeric: tabular-nums; font-size: 15px; color: #f8fafc; text-align: right; }
+  .time-code small { color: var(--muted); font-size: 12px; }
+  .meta-row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12.5px; margin-top: 9px; }
+  .meta-row b { color: var(--text); font-weight: 600; }
+  .probability { margin-top: 13px; }
+  .prob-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--muted); }
+  .prob-head b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .prob-track { position: relative; height: 9px; border-radius: 999px; background: rgba(148, 163, 184, 0.14); margin-top: 8px; }
+  .prob-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--lime); transition: width 0.12s linear; }
+  .prob-tick { position: absolute; left: 50%; top: -3px; width: 2px; height: 15px; background: rgba(248, 250, 252, 0.75); border-radius: 2px; }
+  .prob-label { margin-top: 7px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select {
+    background: rgba(30, 41, 59, 0.9); color: var(--text); border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px; padding: 8px 12px; font-size: 12.5px; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: rgba(56, 189, 248, 0.55); }
+  button.primary { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.48); font-weight: 700; color: #e0f2fe; }
+  #scrub { width: 100%; margin-top: 12px; accent-color: var(--lime); }
+  .feature-card { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .feat { background: rgba(2, 6, 23, 0.42); border: 1px solid rgba(148, 163, 184, 0.13); border-radius: 12px; padding: 10px 12px; }
+  .feat .k { color: var(--muted); font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; }
+  .feat .v { font-size: 19px; margin-top: 4px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .feat:last-child:nth-child(odd) { grid-column: span 2; }
+  .feat .s { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .legend-row { display: flex; justify-content: space-between; gap: 10px 22px; flex-wrap: wrap; margin-bottom: 8px; }
+  .legend-group { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .legend-group + .legend-group { padding-left: 14px; border-left: 1px solid rgba(148, 163, 184, 0.16); }
+  .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+  .swatch { width: 12px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+  .swatch.guard { background: repeating-linear-gradient(135deg, rgba(148,163,184,0.35) 0 2px, rgba(148,163,184,0.08) 2px 4px); }
+  .timeline-card canvas, .waterfall-card canvas { width: 100%; display: block; border-radius: 10px; background: rgba(2, 6, 23, 0.32); }
+  #timeline { height: 292px; }
+  #waterfall { height: 176px; }
+  .notes { color: var(--muted); font-size: 12px; line-height: 1.55; margin-top: 9px; }
+  .colorbar-wrap { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11.5px; }
+  .colorbar { width: 92px; height: 8px; border-radius: 999px; display: inline-block;
+    background: linear-gradient(90deg, #040818, #1e1b4b, #6d28aa, #db2777, #fb923c, #fef08a); }
+  #loading-veil {
+    position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
+    background: rgba(7, 11, 20, 0.74); color: #e2e8f0; font-size: 16px; backdrop-filter: blur(4px);
+  }
+  .error { color: var(--red); font-size: 12px; white-space: pre-wrap; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div id="loading-veil">Loading recording…</div>
+<header class="topbar">
+  <div class="title-block">
+    <h1>CSI Activity</h1>
+    <div class="sub" id="subtitle"></div>
+  </div>
+  <div class="session-picker">
+    <a class="nav-live" href="/live">Live</a>
+    <label for="session-select">Recording</label>
+    <select id="session-select" aria-label="Select recording"></select>
+    <div id="load-status">Loading sessions…</div>
+  </div>
+</header>
+<main>
+  <section class="top">
+    <div class="card radar-card">
+      <div class="card-head">
+        <h2>Subcarrier activity</h2>
+      </div>
+      <canvas id="radar"></canvas>
+    </div>
+    <div class="side">
+      <div class="card status-card">
+        <div class="status-top">
+          <div>
+            <div class="pill prelude" id="status-pill">STANDBY</div>
+            <div class="prob-label" id="block-label">—</div>
+          </div>
+          <div class="time-code">
+            <span id="time-now">0:00</span><br>
+            <small>of <span id="time-total">0:00</span></small>
+          </div>
+        </div>
+        <div class="meta-row"><span>Ground truth</span><b id="truth-label">—</b></div>
+        <div class="meta-row"><span>Feature window end</span><b id="window-label">—</b></div>
+        <div class="probability">
+          <div class="prob-head"><span id="prob-title">Model P(motion)</span><b id="prob-value">—</b></div>
+          <div class="prob-track"><div class="prob-fill" id="prob-fill"></div><div class="prob-tick" title="0.50 threshold"></div></div>
+          <div class="prob-label" id="prob-note"></div>
+        </div>
+      </div>
+      <div class="card controls-card">
+        <div class="controls">
+          <button id="play" class="primary">Play</button>
+          <button id="reset">Reset</button>
+          <select id="speed" aria-label="Playback speed">
+            <option value="1">1×</option>
+            <option value="2">2×</option>
+            <option value="5">5×</option>
+            <option value="10" selected>10×</option>
+            <option value="20">20×</option>
+            <option value="40">40×</option>
+          </select>
+        </div>
+        <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Seek">
+      </div>
+      <div class="card feature-card">
+        <div class="feature-grid">
+          <div class="feat"><div class="k">nsd</div><div class="v" id="f-nsd">—</div></div>
+          <div class="feat"><div class="k">0.5–5 Hz</div><div class="v" id="f-bpm">—</div></div>
+          <div class="feat"><div class="k">0.1–0.5 Hz</div><div class="v" id="f-bps">—</div></div>
+          <div class="feat"><div class="k">Gain</div><div class="v" id="f-gain">—</div></div>
+          <div class="feat"><div class="k">RSSI</div><div class="v" id="f-rssi">—</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="card timeline-card">
+    <div class="card-head">
+      <h2>Timeline</h2>
+    </div>
+    <div class="legend-row">
+      <div class="legend-group">
+        <span><span class="dot" style="background:#38bdf8"></span>nsd</span>
+        <span><span class="dot" style="background:#fb923c"></span>0.5–5 Hz</span>
+        <span><span class="dot" style="background:#e879f9"></span>0.1–0.5 Hz</span>
+        <span id="legend-prob" style="display:none"><span class="dot" style="background:#a3e635"></span>model P(motion)</span>
+      </div>
+      <div class="legend-group">
+        <span><span class="swatch" style="background:rgba(52,211,153,0.55)"></span>empty</span>
+        <span><span class="swatch" style="background:rgba(251,113,133,0.55)"></span>moving</span>
+        <span><span class="swatch guard"></span>guard</span>
+      </div>
+    </div>
+    <canvas id="timeline"></canvas>
+  </section>
+  <section class="card waterfall-card">
+    <div class="card-head">
+      <h2>Subcarrier waterfall</h2>
+      <div class="colorbar-wrap"><span>low</span><span class="colorbar"></span><span>high</span></div>
+    </div>
+    <canvas id="waterfall"></canvas>
+  </section>
+</main>
+<!--__PRELOAD_SESSIONS__-->
+<!--__PRELOAD__-->
+
+<script>
+let DATA = null;
+
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const fmtTime = (s) => {
+  s = Math.max(0, s);
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m}:${String(sec).padStart(2, '0')}`;
+};
+const fmt = (x, d=3) => (Number.isFinite(x) ? Number(x).toFixed(d) : '—');
+const lerp = (a, b, t) => a + (b - a) * t;
+function statusTextFor(data) {
+  const n = data.prob ? data.prob.length : 0;
+  if (!data.prob_source) return 'no model predictions';
+  const s = data.prob_source;
+  const src = s.includes('live') ? 'on-device' : s.includes('replay') ? 'on-device replay' : 'host mirror';
+  return `${n} decisions · ${src}`;
+}
+
+function quantile(arr, q) {
+  if (!arr.length) return 0;
+  const a = [...arr].sort((x, y) => x - y);
+  const pos = (a.length - 1) * q;
+  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  return a[lo] + (a[hi] - a[lo]) * (pos - lo);
+}
+
+function colorRamp(v, stops) {
+  v = clamp(v, 0, 1);
+  for (let i = 1; i < stops.length; i++) {
+    if (v <= stops[i][0]) {
+      const t = (v - stops[i-1][0]) / (stops[i][0] - stops[i-1][0] || 1);
+      const c0 = stops[i-1][1], c1 = stops[i][1];
+      return `rgb(${Math.round(lerp(c0[0], c1[0], t))},${Math.round(lerp(c0[1], c1[1], t))},${Math.round(lerp(c0[2], c1[2], t))})`;
+    }
+  }
+  const c = stops[stops.length-1][1];
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+const SPOKE_RAMP = [
+  [0.0, [23, 37, 84]],
+  [0.25, [30, 58, 138]],
+  [0.5, [59, 130, 246]],
+  [0.75, [147, 197, 253]],
+  [1.0, [240, 249, 255]]
+];
+const WATERFALL_STOPS = [
+  [0.0, [4, 8, 24]],
+  [0.22, [30, 27, 75]],
+  [0.45, [109, 40, 170]],
+  [0.68, [219, 39, 119]],
+  [0.86, [251, 146, 60]],
+  [1.0, [254, 240, 138]]
+];
+
+let dur = 0;
+let nFrames = 0;
+let frameRate = 2;
+let playhead = 0;
+let playing = false;
+let speed = 10;
+let lastTs = 0;
+
+// Normalisation for traces and radar spokes (filled per loaded session).
+let actMin = 0, actMax = 1;
+let nsdMin = 0, nsdMax = 1;
+let bpmMin = 0, bpmMax = 1;
+let bpsMin = 0, bpsMax = 1;
+let hasProb = false;
+
+function frameIndexAt(t) {
+  const idx = Math.round((t - DATA.t[0]) * frameRate);
+  return clamp(idx, 0, nFrames - 1);
+}
+function frameAt(t) {
+  const i = frameIndexAt(t);
+  return i;
+}
+function blockAt(t) {
+  for (const b of DATA.blocks) {
+    if (t >= b.t_start && t < (b.t_end ?? dur)) return b;
+  }
+  return null;
+}
+function probAt(t) {
+  if (!hasProb) return null;
+  const pt = DATA.prob_t;
+  let lo = 0, hi = pt.length - 1;
+  if (t < pt[0]) return null;
+  if (t >= pt[hi]) return { p: DATA.prob[hi], pred: DATA.prob_pred ? DATA.prob_pred[hi] : null };
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (pt[mid] <= t) lo = mid; else hi = mid;
+  }
+  const d = pt[hi] - pt[lo] || 1;
+  const u = (t - pt[lo]) / d;
+  const p = lerp(DATA.prob[lo], DATA.prob[hi], u);
+  const pred = DATA.prob_pred ? (u >= 0.5 ? DATA.prob_pred[hi] : DATA.prob_pred[lo]) : null;
+  return { p, pred };
+}
+
+// ---------- Radar ----------
+const radar = $('radar');
+const rctx = radar.getContext('2d');
+function sizeCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(10, rect.width), h = Math.max(10, rect.height);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w, h, dpr };
+}
+function drawRadar(t) {
+  const { w, h } = sizeCanvas(radar);
+  const ctx = rctx;
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2;
+  const R = Math.min(w, h) * 0.415;
+  const inner = R * 0.27;
+  const i = frameAt(t);
+  const sub = DATA.subcarrier_activity[i];
+  const nsdNorm = clamp((DATA.nsd[i] - nsdMin) / (nsdMax - nsdMin || 1), 0, 1);
+  const pr = probAt(t);
+  const modelReady = hasProb && pr;
+
+  // static soft background; no sweep / pulse implies no scanning
+  const grad = ctx.createRadialGradient(cx, cy, R * 0.05, cx, cy, R * 1.25);
+  grad.addColorStop(0, 'rgba(30, 58, 95, 0.22)');
+  grad.addColorStop(0.6, 'rgba(15, 23, 42, 0.08)');
+  grad.addColorStop(1, 'rgba(7, 11, 20, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // polar rings at normalised variation 0.25/0.5/0.75/1.0
+  ctx.lineWidth = 1;
+  for (const frac of [0.25, 0.5, 0.75, 1.0]) {
+    const rr = inner + (R - inner) * frac;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+    ctx.strokeStyle = frac === 1 ? 'rgba(148,163,184,0.34)' : 'rgba(148,163,184,0.15)';
+    ctx.stroke();
+  }
+  // radial ring labels 0.5 and 1.0
+  const labelAngle = -Math.PI * 0.72;
+  for (const [frac, txt] of [[0.5, '0.5'], [1.0, '1.0']]) {
+    const rr = inner + (R - inner) * frac;
+    const lx = cx + Math.cos(labelAngle) * rr;
+    const ly = cy + Math.sin(labelAngle) * rr;
+    ctx.font = '700 11px Inter, system-ui, sans-serif';
+    const tw = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(2,6,23,0.78)';
+    ctx.fillRect(lx - tw / 2 - 3, ly - 7, tw + 6, 13);
+    ctx.fillStyle = 'rgba(203,213,225,0.8)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, lx, ly);
+  }
+
+  // 52 subcarrier spokes (ordered as the 52 valid subcarriers; not an angle axis)
+  const nSub = sub.length;
+  const barWidth = Math.max(1.6, (Math.PI * 2 * inner / nSub) * 0.68);
+  for (let j = 0; j < nSub; j++) {
+    const v = clamp((sub[j] - actMin) / (actMax - actMin || 1), 0, 1);
+    const ang = -Math.PI / 2 + (j / nSub) * Math.PI * 2;
+    const len = inner + (R - inner) * Math.max(0.035, v);
+    const x0 = cx + Math.cos(ang) * inner;
+    const y0 = cy + Math.sin(ang) * inner;
+    const x1 = cx + Math.cos(ang) * len;
+    const y1 = cy + Math.sin(ang) * len;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineWidth = barWidth;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = colorRamp(v, SPOKE_RAMP);
+    ctx.stroke();
+  }
+
+  // subcarrier index ticks (1, 14, 27, 40, 52)
+  ctx.font = '600 11.5px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(148,163,184,0.78)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const j of [0, 13, 26, 39, 51]) {
+    const ang = -Math.PI / 2 + (j / nSub) * Math.PI * 2;
+    const rr = R + 18;
+    ctx.fillText(String(j + 1), cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr);
+  }
+
+  // central readout
+  ctx.beginPath();
+  ctx.arc(cx, cy, inner * 0.94, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(4, 10, 22, 0.95)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  const valueTxt = modelReady ? `${(clamp(pr.p, 0, 1) * 100).toFixed(1)}%`
+    : (hasProb ? '—' : `${Math.round(nsdNorm * 100)}%`);
+  ctx.font = '700 ' + Math.max(19, R * 0.125) + 'px Inter, system-ui, sans-serif';
+  ctx.fillText(valueTxt, cx, cy - R * 0.045);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 ' + Math.max(9.5, R * 0.045) + 'px Inter, system-ui, sans-serif';
+  ctx.fillText(modelReady ? 'MODEL P(MOTION)' : (hasProb ? 'WARMING UP' : 'NSD ACTIVITY'),
+               cx, cy + R * 0.07);
+}
+
+// ---------- Timeline ----------
+const timeline = $('timeline');
+let timelineBase = null;
+function buildTimelineBase() {
+  const { w, h, dpr } = sizeCanvas(timeline);
+  const c = document.createElement('canvas');
+  c.width = timeline.width; c.height = timeline.height;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const ml = 52, mr = 16, mt = 26, mb = 28, stripH = 22, gap = 8;
+  const pw = w - ml - mr;
+  const plotTop = mt + stripH + gap;
+  const plotH = h - plotTop - mb;
+  const xOf = (t) => ml + clamp(t / dur, 0, 1) * pw;
+  const yOf = (v) => plotTop + 3 + (1 - clamp(v, 0, 1)) * (plotH - 6);
+
+  // plot background and grid
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
+  ctx.fillRect(ml, plotTop, pw, plotH);
+  const tickStep = dur > 600 ? 120 : 60;
+  ctx.font = '11px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  for (let s = 0; s <= dur; s += tickStep) {
+    const x = xOf(s);
+    ctx.strokeStyle = 'rgba(148,163,184,0.10)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, plotTop); ctx.lineTo(x, plotTop + plotH); ctx.stroke();
+    ctx.fillStyle = 'rgba(148,163,184,0.72)';
+    ctx.fillText(fmtTime(s), x, h - 8);
+  }
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+    const y = yOf(v);
+    ctx.strokeStyle = v === 0 || v === 1 ? 'rgba(148,163,184,0.20)' : 'rgba(148,163,184,0.09)';
+    ctx.beginPath(); ctx.moveTo(ml, y); ctx.lineTo(ml + pw, y); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(148,163,184,0.72)';
+  ctx.textAlign = 'right';
+  ctx.font = '10.5px Inter, system-ui, sans-serif';
+  for (const v of [0, 0.5, 1]) {
+    ctx.fillText(v.toFixed(1), ml - 8, yOf(v) + 3.5);
+  }
+  ctx.strokeStyle = 'rgba(148,163,184,0.20)';
+  ctx.strokeRect(ml, plotTop, pw, plotH);
+
+  // truth strip
+  ctx.fillStyle = 'rgba(15,23,42,0.85)';
+  ctx.fillRect(ml, mt, pw, stripH);
+  const firstStart = DATA.blocks.length ? xOf(DATA.blocks[0].t_start) : ml;
+  if (firstStart - ml > 28) {
+    ctx.fillStyle = 'rgba(148,163,184,0.07)';
+    ctx.fillRect(ml, mt, firstStart - ml, stripH);
+    ctx.fillStyle = 'rgba(148,163,184,0.72)';
+    ctx.font = '600 9.5px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('pre-roll', (ml + firstStart) / 2, mt + stripH / 2 + 0.5);
+  }
+  for (const b of DATA.blocks) {
+    const x0 = xOf(b.t_start), x1 = xOf(b.t_end ?? dur);
+    const xg = xOf((b.t_start ?? 0) + (b.guard || 0));
+    const xe = xOf((b.t_end ?? dur) - (b.guard || 0));
+    const isEmpty = b.condition === 'empty_room';
+    ctx.fillStyle = isEmpty ? 'rgba(52,211,153,0.20)' : 'rgba(251,113,133,0.22)';
+    ctx.fillRect(x0, mt, Math.max(1, x1 - x0), stripH);
+    // guard zones: darken + hatch
+    for (const [xa, xb] of [[x0, xg], [xe, x1]]) {
+      if (xb <= xa) continue;
+      ctx.fillStyle = 'rgba(2,6,23,0.32)';
+      ctx.fillRect(xa, mt, xb - xa, stripH);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(xa, mt, xb - xa, stripH); ctx.clip();
+      ctx.strokeStyle = 'rgba(226,232,240,0.12)';
+      ctx.lineWidth = 1;
+      for (let x = xa - stripH; x < xb + stripH; x += 4) {
+        ctx.beginPath(); ctx.moveTo(x, mt + stripH); ctx.lineTo(x + stripH, mt); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = isEmpty ? 'rgba(52,211,153,0.55)' : 'rgba(251,113,133,0.60)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, mt); ctx.lineTo(x0, mt + stripH); ctx.stroke();
+    if (x1 - x0 > 46) {
+      ctx.save();
+      ctx.fillStyle = isEmpty ? '#6ee7b7' : '#fda4af';
+      ctx.font = '700 10.5px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`B${b.block} · ${isEmpty ? 'empty' : 'moving'}`, (x0 + x1) / 2, mt + stripH / 2 + 0.5);
+      ctx.restore();
+    }
+  }
+  ctx.strokeStyle = 'rgba(148,163,184,0.24)';
+  ctx.strokeRect(ml, mt, pw, stripH);
+
+  function drawSeries(arr, color, lo, hi, width = 1.5) {
+    ctx.beginPath();
+    for (let i = 0; i < nFrames; i++) {
+      const x = xOf(DATA.t[i]);
+      const v = clamp((arr[i] - lo) / (hi - lo || 1), 0, 1);
+      const y = yOf(v);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+  drawSeries(DATA.nsd, 'rgba(56,189,248,0.93)', nsdMin, nsdMax, 1.6);
+  drawSeries(DATA.bp_motion, 'rgba(251,146,60,0.88)', bpmMin, bpmMax, 1.5);
+  drawSeries(DATA.bp_slow, 'rgba(232,121,249,0.86)', bpsMin, bpsMax, 1.5);
+  if (hasProb) {
+    ctx.beginPath();
+    for (let i = 0; i < DATA.prob_t.length; i++) {
+      const x = xOf(DATA.prob_t[i]);
+      const y = yOf(clamp(DATA.prob[i], 0, 1));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(163,230,53,0.96)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+  timelineBase = { canvas: c, ml, mr, mt, mb, pw, plotTop, plotH, stripH, xOf, yOf };
+}
+function drawTimeline(t) {
+  if (!timelineBase) buildTimelineBase();
+  const { w, h } = sizeCanvas(timeline);
+  const ctx = timeline.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(timelineBase.canvas, 0, 0, w, h);
+  const { xOf, yOf, ml, mt, pw, plotTop, plotH } = timelineBase;
+  const x = xOf(t);
+  ctx.save();
+  ctx.shadowColor = 'rgba(248,250,252,0.28)';
+  ctx.shadowBlur = 7;
+  ctx.beginPath(); ctx.moveTo(x, mt); ctx.lineTo(x, plotTop + plotH);
+  ctx.strokeStyle = 'rgba(248,250,252,0.96)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+
+  const i = frameAt(t);
+  const drawDot = (arr, color, lo, hi) => {
+    const v = clamp((arr[i] - lo) / (hi - lo || 1), 0, 1);
+    ctx.beginPath(); ctx.arc(x, yOf(v), 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = 'rgba(2,6,23,0.95)'; ctx.lineWidth = 1.1; ctx.stroke();
+  };
+  drawDot(DATA.nsd, '#38bdf8', nsdMin, nsdMax);
+  drawDot(DATA.bp_motion, '#fb923c', bpmMin, bpmMax);
+  drawDot(DATA.bp_slow, '#e879f9', bpsMin, bpsMax);
+  if (hasProb) {
+    const pr = probAt(t);
+    if (pr) {
+      ctx.beginPath(); ctx.arc(x, yOf(pr.p), 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#a3e635'; ctx.fill();
+      ctx.strokeStyle = 'rgba(2,6,23,0.95)'; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+  }
+  // time badge above the truth strip
+  const badge = fmtTime(t);
+  ctx.font = '700 10.5px Inter, system-ui, sans-serif';
+  const bw = ctx.measureText(badge).width + 14;
+  const bx = clamp(x - bw / 2, ml, ml + pw - bw);
+  const by = 4;
+  ctx.fillStyle = '#f8fafc';
+  if (ctx.roundRect) {
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, 17, 5); ctx.fill();
+  } else {
+    ctx.fillRect(bx, by, bw, 17);
+  }
+  ctx.fillStyle = '#0f172a';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(badge, bx + bw / 2, by + 9);
+}
+
+// ---------- Waterfall ----------
+const waterfall = $('waterfall');
+let waterfallBase = null;
+function buildWaterfallBase() {
+  const { w, h, dpr } = sizeCanvas(waterfall);
+  const c = document.createElement('canvas');
+  c.width = waterfall.width; c.height = waterfall.height;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const ml = 46, mr = 14, mt = 8, mb = 22;
+  const pw = w - ml - mr, ph = h - mt - mb;
+  const sub = DATA.subcarrier_activity;
+  const nSub = sub[0] ? sub[0].length : 0;
+  const base = document.createElement('canvas');
+  base.width = nFrames; base.height = Math.max(1, nSub);
+  const bctx = base.getContext('2d');
+  const img = bctx.createImageData(base.width, base.height);
+  const lo = actMin, hi = actMax;
+  for (let x = 0; x < nFrames; x++) {
+    const row = sub[x];
+    for (let y = 0; y < nSub; y++) {
+      const v = clamp((row[y] - lo) / (hi - lo || 1), 0, 1);
+      const c0 = colorRamp(v, WATERFALL_STOPS);
+      const m = c0.match(/\d+/g).map(Number);
+      const idx = (y * base.width + x) * 4;
+      img.data[idx] = m[0]; img.data[idx+1] = m[1]; img.data[idx+2] = m[2]; img.data[idx+3] = 255;
+    }
+  }
+  bctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(base, ml, mt, pw, ph);
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.strokeRect(ml, mt, pw, ph);
+  ctx.fillStyle = 'rgba(148,163,184,0.75)';
+  ctx.font = '11px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  const tick = dur > 600 ? 120 : 60;
+  for (let s = 0; s <= dur; s += tick) {
+    const x = ml + clamp(s / dur, 0, 1) * pw;
+    ctx.fillText(fmtTime(s), x, h - 7);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillText('52', ml - 8, mt + 12);
+  ctx.fillText('1', ml - 8, mt + ph - 3);
+  waterfallBase = { canvas: c, ml, mr, mt, mb, pw, ph };
+}
+function drawWaterfall(t) {
+  if (!waterfallBase) buildWaterfallBase();
+  const { w, h } = sizeCanvas(waterfall);
+  const ctx = waterfall.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(waterfallBase.canvas, 0, 0, w, h);
+  const { ml, mt, pw, ph } = waterfallBase;
+  const x = ml + clamp(t / dur, 0, 1) * pw;
+  ctx.save();
+  ctx.shadowColor = 'rgba(248,250,252,0.28)';
+  ctx.shadowBlur = 6;
+  ctx.beginPath(); ctx.moveTo(x, mt); ctx.lineTo(x, mt + ph);
+  ctx.strokeStyle = 'rgba(248,250,252,0.95)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- UI update ----------
+function updateUI(t) {
+  const i = frameAt(t);
+  const b = blockAt(t);
+  const pr = probAt(t);
+  const act = hasProb && pr ? pr.p : clamp((DATA.nsd[i] - nsdMin) / (nsdMax - nsdMin || 1), 0, 1);
+
+  $('time-now').textContent = fmtTime(t);
+  $('time-total').textContent = fmtTime(dur);
+  $('scrub').value = t.toFixed(2);
+
+  const pill = $('status-pill');
+  let state = 'PRE-ROLL', stateClass = 'prelude';
+  let blockTxt = 'Pre-roll';
+  let truthTxt = '—';
+  if (b) {
+    const local = t - b.t_start;
+    const total = (b.t_end ?? dur) - b.t_start;
+    const guard = b.guard || 0;
+    const inGuard = local < guard || local >= total - guard;
+    const isMoving = b.condition !== 'empty_room';
+    truthTxt = isMoving ? 'Moving person' : 'Empty room';
+    $('truth-label').title = b.condition;
+    blockTxt = `Block ${b.block}${inGuard ? ' · guard' : ''}`;
+    if (inGuard) {
+      state = 'GUARD WINDOW'; stateClass = 'guard';
+    } else if (hasProb) {
+      if (pr && pr.pred === 1) { state = 'MODEL: MOTION'; stateClass = 'model-motion'; }
+      else if (pr && pr.pred === 0) { state = 'MODEL: EMPTY'; stateClass = 'model-empty'; }
+      else { state = 'WARMING UP'; stateClass = 'prelude'; }
+    } else {
+      state = isMoving ? 'ACTIVITY: MOVING BLOCK' : 'ACTIVITY: EMPTY BLOCK';
+      stateClass = 'guard';
+    }
+  }
+  if (hasProb && !pr) { state = 'WARMING UP'; stateClass = 'prelude'; }
+  $('truth-label').textContent = truthTxt;
+  pill.textContent = state;
+  pill.className = `pill ${stateClass}`;
+  $('block-label').textContent = blockTxt;
+  $('window-label').textContent = fmtTime(DATA.t[i]);
+
+  if (hasProb) {
+    if (pr) {
+      const predTxt = pr.pred === 1 ? 'motion' : pr.pred === 0 ? 'empty' : '—';
+      $('prob-value').textContent = `${(clamp(pr.p, 0, 1) * 100).toFixed(1)}%`;
+      $('prob-fill').style.width = `${(clamp(pr.p, 0, 1) * 100).toFixed(1)}%`;
+      $('prob-note').textContent = '';
+    } else {
+      $('prob-value').textContent = '—';
+      $('prob-fill').style.width = '0%';
+      $('prob-note').textContent = 'waiting for 10 s window';
+    }
+  } else {
+    $('prob-value').textContent = `${Math.round(act * 100)}%`;
+    $('prob-fill').style.width = `${(clamp(act, 0, 1) * 100).toFixed(1)}%`;
+    $('prob-note').textContent = 'activity index';
+  }
+
+  $('f-nsd').textContent = fmt(DATA.nsd[i], 3);
+  $('f-bpm').textContent = fmt(DATA.bp_motion[i], 3);
+  $('f-bps').textContent = fmt(DATA.bp_slow[i], 3);
+  $('f-gain').textContent = `${fmt(DATA.gain[i], 2)} dB`;
+  $('f-rssi').textContent = `${fmt(DATA.rssi[i], 2)} dBm`;
+}
+
+function render() {
+  const t = clamp(playhead, 0, dur);
+  drawRadar(t);
+  drawTimeline(t);
+  drawWaterfall(t);
+  updateUI(t);
+}
+
+function tick(ts) {
+  if (lastTs === 0) lastTs = ts;
+  const dt = Math.min(0.1, (ts - lastTs) / 1000);
+  lastTs = ts;
+  if (playing) {
+    playhead += dt * speed;
+    if (playhead >= dur) { playhead = dur; playing = false; $('play').textContent = 'Play'; }
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+
+function initData(data) {
+  DATA = data;
+  dur = DATA.duration_s;
+  nFrames = DATA.t.length;
+  frameRate = DATA.fs || 2;
+  hasProb = !!(DATA.prob && DATA.prob.length > 0);
+  actMin = quantile(DATA.subcarrier_activity.flat(), 0.02);
+  actMax = quantile(DATA.subcarrier_activity.flat(), 0.98);
+  nsdMin = quantile(DATA.nsd, 0.02); nsdMax = quantile(DATA.nsd, 0.98);
+  bpmMin = quantile(DATA.bp_motion, 0.02); bpmMax = quantile(DATA.bp_motion, 0.98);
+  bpsMin = quantile(DATA.bp_slow, 0.02); bpsMax = quantile(DATA.bp_slow, 0.98);
+
+  document.title = 'CSI Activity — ' + DATA.session;
+  $('subtitle').textContent = DATA.subtitle || '';
+  $('load-status').title = [DATA.meta && DATA.meta.raw, DATA.prob_source].filter(Boolean).join(' · ');
+  $('time-total').textContent = fmtTime(dur);
+  $('scrub').max = dur.toFixed(3);
+  $('scrub').value = 0;
+  $('legend-prob').style.display = hasProb ? '' : 'none';
+  $('timeline').title = DATA.notes || '';
+  $('radar').title = '52 subcarrier nsd values, normalised 0–1';
+  $('waterfall').title = 'Per-subcarrier nsd over time';
+  $('truth-label').textContent = '—';
+  $('truth-label').title = '';
+  if (hasProb) {
+    $('prob-title').textContent = 'Model P(motion)';
+  } else {
+    $('prob-title').textContent = 'Activity index';
+  }
+  playhead = 0;
+  playing = false;
+  lastTs = 0;
+  $('play').textContent = 'Play';
+  timelineBase = null;
+  waterfallBase = null;
+  buildTimelineBase();
+  buildWaterfallBase();
+  render();
+}
+
+// Controls
+$('play').addEventListener('click', () => {
+  if (!DATA) return;
+  if (playhead >= dur - 0.01) playhead = 0;
+  playing = !playing;
+  $('play').textContent = playing ? 'Pause' : 'Play';
+});
+$('reset').addEventListener('click', () => {
+  if (!DATA) return;
+  playhead = 0; playing = false; $('play').textContent = 'Play'; render();
+});
+$('speed').addEventListener('change', (e) => { speed = Number(e.target.value); });
+$('scrub').addEventListener('input', (e) => {
+  if (!DATA) return;
+  playhead = Number(e.target.value); playing = false; $('play').textContent = 'Play'; render();
+});
+timeline.addEventListener('click', (e) => {
+  if (!DATA) return;
+  const rect = timeline.getBoundingClientRect();
+  if (!timelineBase) buildTimelineBase();
+  const ml = timelineBase.ml, mr = timelineBase.mr;
+  const x = e.clientX - rect.left;
+  const t = clamp((x - ml) / (rect.width - ml - mr), 0, 1) * dur;
+  playhead = t; playing = false; $('play').textContent = 'Play'; render();
+});
+window.addEventListener('resize', () => {
+  if (!DATA) return;
+  timelineBase = null; waterfallBase = null;
+  render();
+});
+
+async function loadSession(id) {
+  $('loading-veil').style.display = 'flex';
+  $('load-status').textContent = 'Loading recording…';
+  try {
+    const res = await fetch('/api/session?id=' + encodeURIComponent(id));
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    initData(data);
+    $('load-status').textContent = statusTextFor(data);
+    const url = new URL(location.href);
+    url.searchParams.set('session', id);
+    history.replaceState(null, '', url);
+  } catch (e) {
+    $('load-status').innerHTML = '';
+    const sp = document.createElement('span');
+    sp.className = 'error';
+    sp.textContent = 'Failed to load: ' + e.message;
+    $('load-status').appendChild(sp);
+  } finally {
+    $('loading-veil').style.display = 'none';
+  }
+}
+
+async function loadSessions(preloadId=null) {
+  try {
+    let list;
+    if (Array.isArray(window.__PRELOAD_SESSIONS__)) {
+      list = window.__PRELOAD_SESSIONS__;
+    } else {
+      const res = await fetch('/api/sessions');
+      if (!res.ok) throw new Error(await res.text());
+      list = await res.json();
+    }
+    const sel = $('session-select');
+    sel.innerHTML = '';
+    for (const s of list) {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.label || s.name;
+      opt.title = s.subtitle || s.id;
+      sel.appendChild(opt);
+    }
+    $('load-status').textContent = `${list.length} recording(s)`;
+    const params = new URLSearchParams(location.search);
+    const wanted = preloadId || params.get('session');
+    if (wanted && list.some((s) => s.id === wanted)) sel.value = wanted;
+    sel.addEventListener('change', () => loadSession(sel.value));
+    if (preloadId && sel.value === preloadId) {
+      $('load-status').textContent = statusTextFor(DATA);
+    } else if (sel.value) await loadSession(sel.value);
+    else $('load-status').textContent = 'No recordings found. Run with --root DIR to add recordings.';
+  } catch (e) {
+    $('load-status').innerHTML = '';
+    const sp = document.createElement('span');
+    sp.className = 'error';
+    sp.textContent = 'Cannot reach backend — run `python3 tools/radar_app.py`. ' + e.message;
+    $('load-status').appendChild(sp);
+  }
+}
+
+// Start
+if (window.__PRELOAD__) {
+  initData(window.__PRELOAD__);
+  const t0 = parseFloat(new URLSearchParams(location.search).get('t') || '');
+  if (Number.isFinite(t0)) { playhead = clamp(t0, 0, dur); render(); }
+  loadSessions(window.__PRELOAD__.id);
+} else {
+  loadSessions();
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

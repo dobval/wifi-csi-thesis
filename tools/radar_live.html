@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSI Live</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(15, 23, 42, 0.88);
+    --line: rgba(148, 163, 184, 0.18);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --lime: #a3e635;
+    --emerald: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 700px at 12% -10%, rgba(56, 189, 248, 0.11), transparent 60%),
+      radial-gradient(1000px 600px at 100% 0%, rgba(232, 121, 249, 0.09), transparent 55%),
+      var(--bg);
+  }
+  .topbar { padding: 24px 30px 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+  .eyebrow { color: var(--cyan); font-size: 11px; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 6px; }
+  h1 { margin: 0; font-size: clamp(25px, 3vw, 36px); font-weight: 750; letter-spacing: -0.025em; }
+  .live-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .conn { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+  .conn-dot { width: 8px; height: 8px; border-radius: 999px; background: #64748b; }
+  .conn-dot.ok { background: var(--lime); box-shadow: 0 0 8px rgba(163, 230, 53, 0.55); }
+  .conn-dot.stale { background: var(--amber); }
+  .nav { color: var(--cyan); font-size: 11px; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; }
+  .nav:hover { text-decoration: underline; }
+  main { padding: 8px 30px 40px; display: grid; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28); padding: 16px 18px; backdrop-filter: blur(8px); }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: #cbd5e1; }
+  .top { display: grid; grid-template-columns: minmax(300px, 1.12fr) minmax(340px, 0.88fr); gap: 16px; align-items: stretch; }
+  @media (max-width: 1020px) { .top { grid-template-columns: 1fr; } }
+  .radar-card { display: flex; flex-direction: column; }
+  #radar { width: 100%; aspect-ratio: 1 / 1; max-height: 560px; display: block; margin: 0 auto; }
+  .side { display: flex; flex-direction: column; gap: 16px; height: 100%; }
+  .status-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 999px; font-weight: 750; letter-spacing: 0.06em; font-size: 12px; border: 1px solid transparent; }
+  .pill.activity { background: rgba(163, 230, 53, 0.13); color: #bef264; border-color: rgba(163, 230, 53, 0.36); }
+  .pill.quiet { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.32); }
+  .pill.low { background: rgba(251, 191, 36, 0.12); color: #fde68a; border-color: rgba(251, 191, 36, 0.35); }
+  .pill.cal { background: rgba(148, 163, 184, 0.10); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.25); }
+  .sub-label { color: var(--muted); font-size: 11.5px; margin-top: 7px; }
+  .time-code { font-variant-numeric: tabular-nums; font-size: 15px; color: #f8fafc; text-align: right; }
+  .time-code small { color: var(--muted); font-size: 12px; }
+  .probability { margin-top: 14px; }
+  .prob-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--muted); }
+  .prob-head b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .prob-track { position: relative; height: 9px; border-radius: 999px; background: rgba(148, 163, 184, 0.14); margin-top: 8px; }
+  .prob-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--lime); transition: width 0.12s linear; }
+  .prob-tick { position: absolute; left: 50%; top: -3px; width: 2px; height: 15px; background: rgba(248, 250, 252, 0.75); border-radius: 2px; }
+  .meta-row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12.5px; margin-top: 11px; }
+  .meta-row b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button { background: rgba(30, 41, 59, 0.9); color: var(--text); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; cursor: pointer; }
+  button:hover { border-color: rgba(56, 189, 248, 0.55); }
+  button.primary { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.48); font-weight: 700; color: #e0f2fe; }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .hint { color: var(--muted); font-size: 11.5px; }
+  .feature-card { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .feat { background: rgba(2, 6, 23, 0.42); border: 1px solid rgba(148, 163, 184, 0.13); border-radius: 12px; padding: 10px 12px; }
+  .feat .k { color: var(--muted); font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; }
+  .feat .v { font-size: 19px; margin-top: 4px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .legend-row { display: flex; justify-content: space-between; gap: 10px 22px; flex-wrap: wrap; margin-bottom: 8px; }
+  .legend-group { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+  .timeline-card canvas, .waterfall-card canvas { width: 100%; display: block; border-radius: 10px; background: rgba(2, 6, 23, 0.32); }
+  #timeline { height: 280px; }
+  #waterfall { height: 176px; }
+  .colorbar-wrap { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11.5px; }
+  .colorbar { width: 92px; height: 8px; border-radius: 999px; display: inline-block;
+    background: linear-gradient(90deg, #040818, #1e1b4b, #6d28aa, #db2777, #fb923c, #fef08a); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="title-block">
+    <div class="eyebrow">experimental · adaptive</div>
+    <h1>CSI Live</h1>
+  </div>
+  <div class="live-right">
+    <div class="conn"><span class="conn-dot" id="conn-dot"></span><span id="conn-label">waiting for stream</span></div>
+    <a class="nav" href="/">Recordings</a>
+  </div>
+</header>
+<main>
+  <section class="top">
+    <div class="card radar-card">
+      <div class="card-head"><h2>Subcarrier activity</h2></div>
+      <canvas id="radar"></canvas>
+    </div>
+    <div class="side">
+      <div class="card status-card">
+        <div class="status-top">
+          <div>
+            <div class="pill cal" id="status-pill">WAITING</div>
+            <div class="sub-label" id="status-sub">TCP 8080</div>
+          </div>
+          <div class="time-code"><span id="time-now">0:00</span><br><small>uptime</small></div>
+        </div>
+        <div class="probability">
+          <div class="prob-head" title="10 s rolling nsd vs calibrated empty baseline"><span>Activity P</span><b id="prob-value">—</b></div>
+          <div class="prob-track"><div class="prob-fill" id="prob-fill"></div><div class="prob-tick" title="0.50 threshold"></div></div>
+        </div>
+        <div class="meta-row"><span>Baseline nsd</span><b id="baseline-val">—</b></div>
+      </div>
+      <div class="card controls-card">
+        <div class="controls">
+          <button id="calibrate" class="primary" title="7 s to leave the room, then 5 s empty baseline">Calibrate 5 s</button>
+          <button id="mark" title="Log this moment in the telemetry file">Mark</button>
+          <span class="hint" id="cal-hint">empty room</span>
+        </div>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-grid">
+          <div class="feat"><div class="k">nsd</div><div class="v" id="f-nsd">—</div></div>
+          <div class="feat"><div class="k">Gain</div><div class="v" id="f-gain">—</div></div>
+          <div class="feat"><div class="k">RSSI</div><div class="v" id="f-rssi">—</div></div>
+          <div class="feat" title="fixed int8 model trained in the 2026-12-02 room"><div class="k">Fixed model P</div><div class="v" id="f-prob">—</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="card timeline-card">
+    <div class="card-head"><h2>Timeline</h2></div>
+    <div class="legend-row">
+      <div class="legend-group">
+        <span><span class="dot" style="background:#a3e635"></span>Activity P</span>
+        <span><span class="dot" style="background:#38bdf8"></span>nsd</span>
+      </div>
+    </div>
+    <canvas id="timeline"></canvas>
+  </section>
+  <section class="card waterfall-card">
+    <div class="card-head">
+      <h2>Subcarrier waterfall</h2>
+      <div class="colorbar-wrap"><span>low</span><span class="colorbar"></span><span>high</span></div>
+    </div>
+    <canvas id="waterfall"></canvas>
+  </section>
+</main>
+<!--__LIVE_PRELOAD__-->
+
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const fmt = (x, d=3) => (Number.isFinite(x) ? Number(x).toFixed(d) : '—');
+const fmtTime = (s) => {
+  s = Math.max(0, Math.floor(s));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const lerp = (a, b, t) => a + (b - a) * t;
+function quantile(arr, q) {
+  if (!arr.length) return 0;
+  const a = [...arr].sort((x, y) => x - y);
+  const pos = (a.length - 1) * q;
+  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  return a[lo] + (a[hi] - a[lo]) * (pos - lo);
+}
+function colorRamp(v, stops) {
+  v = clamp(v, 0, 1);
+  for (let i = 1; i < stops.length; i++) {
+    if (v <= stops[i][0]) {
+      const t = (v - stops[i-1][0]) / (stops[i][0] - stops[i-1][0] || 1);
+      const c0 = stops[i-1][1], c1 = stops[i][1];
+      return `rgb(${Math.round(lerp(c0[0], c1[0], t))},${Math.round(lerp(c0[1], c1[1], t))},${Math.round(lerp(c0[2], c1[2], t))})`;
+    }
+  }
+  const c = stops[stops.length-1][1];
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+const SPOKE_RAMP = [
+  [0.0, [23, 37, 84]],
+  [0.25, [30, 58, 138]],
+  [0.5, [59, 130, 246]],
+  [0.75, [147, 197, 253]],
+  [1.0, [240, 249, 255]]
+];
+const WATERFALL_STOPS = [
+  [0.0, [4, 8, 24]],
+  [0.22, [30, 27, 75]],
+  [0.45, [109, 40, 170]],
+  [0.68, [219, 39, 119]],
+  [0.86, [251, 146, 60]],
+  [1.0, [254, 240, 138]]
+];
+
+function postEvent(event, extra = {}) {
+  fetch('/api/live_event', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event, ...extra }),
+  }).catch(() => {});
+}
+
+const TRANSITION_FRAMES = 7;
+const CAL_FRAMES = 5;
+const NSD_WINDOW = 10;
+const Z_THRESH = 1.5;
+const Z_SCALE = 0.8;
+const SD_FLOOR = 0.08;
+const ADAPT_ALPHA = 0.02;
+
+let frames = [];
+let lastN = 0;
+let phase = 'transition';  // transition -> calibrate -> live
+let transCount = 0;
+let lastBoardMs = null;
+let calBuf = [];
+let nsdWindow = [];
+let baseline = null;
+let serverRate = 0;
+let pollTimer = null;
+
+function fitCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 600;
+  const h = canvas.clientHeight || 300;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function computeBaseline(vals) {
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const var0 = vals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / vals.length;
+  const sd = Math.max(Math.sqrt(var0), SD_FLOOR * Math.abs(mean), 0.02);
+  return { mean, sd, var: sd * sd, n: vals.length };
+}
+
+function startCalibration(reason = 'auto') {
+  phase = 'transition';
+  transCount = 0;
+  calBuf = [];
+  nsdWindow = [];
+  baseline = null;
+  for (const f of frames) delete f._score;
+  $('prob-fill').style.width = '0%';
+  $('calibrate').disabled = true;
+  $('cal-hint').textContent = `leave room · ${TRANSITION_FRAMES} s`;
+  $('baseline-val').textContent = '—';
+  postEvent('transition_start', {
+    reason,
+    transition_s: TRANSITION_FRAMES,
+    cal_s: CAL_FRAMES,
+    n: frames.length ? frames[frames.length - 1].n : null,
+  });
+  renderAll();
+}
+
+function updateBaselineFromFrame(frame) {
+  if (phase !== 'calibrate') return;
+  calBuf.push(frame.nsd);
+  const n = calBuf.length;
+  $('cal-hint').textContent = `${n} / ${CAL_FRAMES} s · empty`;
+  if (n < CAL_FRAMES) return;
+  baseline = computeBaseline(calBuf);
+  phase = 'live';
+  $('calibrate').disabled = false;
+  $('cal-hint').textContent = `${n} s`;
+  $('baseline-val').textContent = baseline.mean.toFixed(3);
+  const win = [];
+  for (const f of frames) {
+    win.push(f.nsd);
+    if (win.length > NSD_WINDOW) win.shift();
+    const rm = win.reduce((a, b) => a + b, 0) / win.length;
+    const z = (rm - baseline.mean) / baseline.sd;
+    f._score = 1 / (1 + Math.exp(-(z - Z_THRESH) / Z_SCALE));
+  }
+  postEvent('calibration_done', {
+    mean: baseline.mean,
+    sd: baseline.sd,
+    n: frames.length ? frames[frames.length - 1].n : null,
+    frames: n,
+  });
+}
+
+function scoreFrame(frame) {
+  if (phase !== 'live' || !baseline) return null;
+  const rm = nsdWindow.reduce((a, b) => a + b, 0) / Math.max(nsdWindow.length, 1);
+  const z = (rm - baseline.mean) / baseline.sd;
+  const p = 1 / (1 + Math.exp(-(z - Z_THRESH) / Z_SCALE));
+  frame._score = p;
+  if (p < 0.2) {
+    const old = baseline.mean;
+    baseline.mean = (1 - ADAPT_ALPHA) * baseline.mean + ADAPT_ALPHA * rm;
+    const varNew = (1 - ADAPT_ALPHA) * baseline.var + ADAPT_ALPHA * (rm - old) * (rm - old);
+    baseline.var = varNew;
+    baseline.sd = Math.max(Math.sqrt(varNew), SD_FLOOR * Math.abs(baseline.mean), 0.02);
+    $('baseline-val').textContent = baseline.mean.toFixed(3);
+  }
+  return p;
+}
+
+function processIncoming(incoming) {
+  for (const f of incoming) {
+    if (lastBoardMs !== null && f.board_ms + 2000 < lastBoardMs) {
+      // Board reboot/powerbank switch: discard old history and recalibrate.
+      frames = [];
+      lastBoardMs = null;
+      startCalibration('board_reset');
+    }
+    lastBoardMs = f.board_ms;
+    frames.push(f);
+    if (frames.length > 600) frames.shift();
+    if (phase === 'transition') {
+      transCount++;
+      const left = Math.max(0, TRANSITION_FRAMES - transCount);
+      $('cal-hint').textContent = `leave room · ${left} s`;
+      if (transCount >= TRANSITION_FRAMES) {
+        phase = 'calibrate';
+        calBuf = [];
+        nsdWindow = [];
+        $('cal-hint').textContent = `0 / ${CAL_FRAMES} s · empty`;
+        postEvent('calibration_start', {
+          n: f.n,
+          transition_s: TRANSITION_FRAMES,
+          cal_s: CAL_FRAMES,
+        });
+      }
+      continue;
+    }
+    nsdWindow.push(f.nsd);
+    if (nsdWindow.length > NSD_WINDOW) nsdWindow.shift();
+    if (phase === 'calibrate') {
+      updateBaselineFromFrame(f);
+    }
+    scoreFrame(f);
+  }
+}
+
+function statusFor(latest) {
+  if (!latest) return { text: 'WAITING', cls: 'cal', sub: 'TCP 8080' };
+  if (phase === 'transition') {
+    return { text: 'TRANSITION', cls: 'cal', sub: `leave room · ${Math.max(0, TRANSITION_FRAMES - transCount)} s` };
+  }
+  if (phase === 'calibrate') {
+    return { text: 'CALIBRATING', cls: 'cal', sub: `${calBuf.length} / ${CAL_FRAMES} s · empty room` };
+  }
+  if (!baseline) return { text: 'WAITING', cls: 'cal', sub: 'press calibrate' };
+  const p = Number.isFinite(latest._score) ? latest._score : null;
+  if (p === null) return { text: 'CALIBRATING', cls: 'cal', sub: 'baseline' };
+  if (p >= 0.65) return { text: 'ACTIVITY', cls: 'activity', sub: 'adaptive confidence high' };
+  if (p <= 0.35) return { text: 'QUIET', cls: 'quiet', sub: 'adaptive confidence high' };
+  return { text: 'LOW CONFIDENCE', cls: 'low', sub: 'near threshold' };
+}
+
+function renderStatus(latest) {
+  const st = statusFor(latest);
+  const pill = $('status-pill');
+  pill.textContent = st.text;
+  pill.className = `pill ${st.cls}`;
+  $('status-sub').textContent = st.sub;
+  if (!latest) {
+    $('prob-value').textContent = '—';
+    $('prob-fill').style.width = '0%';
+    $('time-now').textContent = '0:00';
+    for (const [id, val] of [['f-nsd','—'],['f-gain','—'],['f-rssi','—'],['f-prob','—'],['baseline-val','—']]) {
+      $(id).textContent = val;
+    }
+    return;
+  }
+  const p = Number.isFinite(latest._score) ? latest._score : null;
+  $('prob-value').textContent = p === null ? '—' : p.toFixed(3);
+  $('prob-fill').style.width = `${(p === null ? 0 : p) * 100}%`;
+  $('time-now').textContent = fmtTime(latest.board_ms / 1000);
+  $('f-nsd').textContent = fmt(latest.nsd);
+  $('f-gain').textContent = `${fmt(latest.gain_db, 2)} dB`;
+  $('f-rssi').textContent = `${fmt(latest.rssi, 2)} dBm`;
+  $('f-prob').textContent = latest.prob === null ? '—' : fmt(latest.prob, 3);
+}
+
+const recent = () => frames.slice(-120);
+
+function drawRadar(latest) {
+  const { ctx, w, h } = fitCanvas($('radar'));
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2;
+  const R = Math.min(w, h) * 0.415;
+  const inner = R * 0.27;
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 1;
+  for (const frac of [0.5, 1.0]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * frac, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.font = '600 11.5px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(148,163,184,0.9)';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('0.5', cx + 5, cy - R * 0.5 - 2);
+  ctx.fillText('1.0', cx + 5, cy - R - 2);
+
+  ctx.font = '700 9.5px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(148,163,184,0.85)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const spokeLabels = [[0, '1'], [13, '14'], [26, '27'], [39, '40'], [51, '52']];
+  for (const [idx, label] of spokeLabels) {
+    const a = -Math.PI / 2 + 2 * Math.PI * idx / 52;
+    ctx.fillText(label, cx + Math.cos(a) * (R + 18), cy + Math.sin(a) * (R + 18));
+  }
+
+  if (latest) {
+    const hist = recent();
+    const flat = hist.flatMap((f) => f.act);
+    const lo = quantile(flat, 0.02), hi = quantile(flat, 0.98);
+    const span = Math.max(hi - lo, 1e-6);
+    ctx.lineCap = 'round';
+    for (let j = 0; j < 52; j++) {
+      const v = clamp((latest.act[j] - lo) / span, 0, 1);
+      const a = -Math.PI / 2 + 2 * Math.PI * j / 52;
+      ctx.strokeStyle = colorRamp(v, SPOKE_RAMP);
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+      ctx.lineTo(cx + Math.cos(a) * (inner + (R - inner) * (0.16 + 0.84 * v)),
+                 cy + Math.sin(a) * (inner + (R - inner) * (0.16 + 0.84 * v)));
+      ctx.stroke();
+    }
+  }
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, inner, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(2,6,23,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.stroke();
+
+  const p = latest && Number.isFinite(latest._score) ? latest._score : null;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 ${Math.max(20, R * 0.135)}px Inter, system-ui, sans-serif`;
+  ctx.fillText(p === null ? '—' : p.toFixed(2), cx, cy - 5);
+  ctx.fillStyle = 'rgba(148,163,184,0.9)';
+  ctx.font = '700 9.5px Inter, system-ui, sans-serif';
+  ctx.fillText('ACTIVITY P', cx, cy + 18);
+}
+
+function drawTimeline() {
+  const { ctx, w, h } = fitCanvas($('timeline'));
+  ctx.clearRect(0, 0, w, h);
+  const data = recent();
+  const ml = 44, mr = 14, mt = 14, mb = 24, gap = 14;
+  const plotW = Math.max(10, w - ml - mr);
+  const plotH = Math.max(10, h - mt - mb - gap);
+  const topH = plotH * 0.56;
+  const botH = plotH - topH;
+  const topY = mt;
+  const botY = mt + topH + gap;
+  const xOf = (k) => ml + (data.length <= 1 ? 0 : (k / (data.length - 1)) * plotW);
+
+  ctx.fillStyle = 'rgba(2,6,23,0.32)';
+  ctx.fillRect(ml, topY, plotW, topH);
+  ctx.fillRect(ml, botY, plotW, botH);
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+  ctx.lineWidth = 1;
+  for (const frac of [0, 0.5, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(ml, topY + topH * frac);
+    ctx.lineTo(ml + plotW, topY + topH * frac);
+    ctx.stroke();
+  }
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = 'rgba(163,230,53,0.5)';
+  ctx.beginPath();
+  ctx.moveTo(ml, topY + topH * 0.5);
+  ctx.lineTo(ml + plotW, topY + topH * 0.5);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(148,163,184,0.9)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('1.0', ml - 6, topY + 2);
+  ctx.fillText('0.5', ml - 6, topY + topH * 0.5);
+  ctx.fillText('0.0', ml - 6, topY + topH);
+
+  if (!data.length) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(148,163,184,0.7)';
+    ctx.font = '12px Inter, system-ui, sans-serif';
+    ctx.fillText('waiting for stream', ml + plotW / 2, topY + topH / 2);
+    return;
+  }
+
+  const topPath = [], botVals = [];
+  data.forEach((f, k) => {
+    const x = xOf(k);
+    if (Number.isFinite(f._score)) {
+      topPath.push([x, topY + (1 - f._score) * topH]);
+    }
+    botVals.push(f.nsd);
+  });
+  const bLo = Math.min(...botVals), bHi = Math.max(...botVals);
+  const bSpan = Math.max(bHi - bLo, 1e-6);
+  const yOfNsd = (v) => botY + botH - ((v - bLo) / bSpan) * (botH - 12) - 6;
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(ml, botY + botH);
+  ctx.lineTo(ml + plotW, botY + botH);
+  ctx.stroke();
+
+  if (topPath.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(topPath[0][0], topY + topH);
+    for (const [x, y] of topPath) ctx.lineTo(x, y);
+    ctx.lineTo(topPath[topPath.length - 1][0], topY + topH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(163,230,53,0.09)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(topPath[0][0], topPath[0][1]);
+    for (const [x, y] of topPath) ctx.lineTo(x, y);
+    ctx.strokeStyle = '#a3e635';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  data.forEach((f, k) => {
+    const x = xOf(k), y = yOfNsd(f.nsd);
+    if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(148,163,184,0.75)';
+  ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  const spanS = data.length > 1 ? Math.max(1, Math.round(data[data.length - 1].t_rx - data[0].t_rx)) : 0;
+  ctx.fillText(`-${spanS} s`, ml, h - mb + 5);
+  ctx.textAlign = 'center';
+  ctx.fillText('now', ml + plotW, h - mb + 5);
+
+  ctx.font = '700 9.5px Inter, system-ui, sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(163,230,53,0.85)';
+  ctx.fillText('P', ml + 6, topY + 5);
+  ctx.fillStyle = 'rgba(56,189,248,0.85)';
+  ctx.fillText('nsd', ml + 6, botY + 5);
+}
+
+function drawWaterfall() {
+  const { ctx, w, h } = fitCanvas($('waterfall'));
+  ctx.clearRect(0, 0, w, h);
+  const ml = 44, mr = 14, mt = 10, mb = 22;
+  const pw = Math.max(10, w - ml - mr), ph = Math.max(10, h - mt - mb);
+  const data = recent();
+
+  ctx.fillStyle = 'rgba(2,6,23,0.32)';
+  ctx.fillRect(ml, mt, pw, ph);
+
+  if (!data.length) {
+    ctx.fillStyle = 'rgba(148,163,184,0.7)';
+    ctx.font = '12px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('waiting for stream', ml + pw / 2, mt + ph / 2);
+    return;
+  }
+
+  const flat = data.flatMap((f) => f.act);
+  const lo = quantile(flat, 0.02), hi = quantile(flat, 0.98);
+  const span = Math.max(hi - lo, 1e-6);
+  const colW = pw / Math.max(data.length, 1);
+  const rowH = ph / 52;
+  for (let k = 0; k < data.length; k++) {
+    const x = ml + k * colW;
+    for (let j = 0; j < 52; j++) {
+      const v = clamp((data[k].act[j] - lo) / span, 0, 1);
+      ctx.fillStyle = colorRamp(v, WATERFALL_STOPS);
+      ctx.fillRect(x, mt + (51 - j) * rowH, Math.ceil(colW), Math.ceil(rowH) + 0.3);
+    }
+  }
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(ml + 0.5, mt + 0.5, pw - 1, ph - 1);
+
+  ctx.fillStyle = 'rgba(148,163,184,0.85)';
+  ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('52', ml - 6, mt + 6);
+  ctx.fillText('1', ml - 6, mt + ph - 6);
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  const spanS = data.length > 1 ? Math.max(1, Math.round(data[data.length - 1].t_rx - data[0].t_rx)) : 0;
+  ctx.fillText(`-${spanS} s`, ml, h - mb + 5);
+  ctx.textAlign = 'center';
+  ctx.fillText('now', ml + pw, h - mb + 5);
+}
+
+function renderAll() {
+  const latest = frames.length ? frames[frames.length - 1] : null;
+  renderStatus(latest);
+  drawRadar(latest);
+  drawTimeline();
+  drawWaterfall();
+}
+
+function updateConnection(age, rate) {
+  const dot = $('conn-dot');
+  if (age === null || age === undefined) {
+    dot.className = 'conn-dot';
+    $('conn-label').textContent = 'waiting for stream';
+  } else if (age <= 3) {
+    dot.className = 'conn-dot ok';
+    $('conn-label').textContent = `live · ${Number(rate || 0).toFixed(1)} Hz`;
+  } else {
+    dot.className = 'conn-dot stale';
+    $('conn-label').textContent = `stale · ${Number(age).toFixed(1)} s`;
+  }
+}
+
+async function poll() {
+  try {
+    const q = lastN ? `?since=${lastN}` : '';
+    const res = await fetch('/api/live' + q);
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    if (d.now < lastN) lastN = 0;
+    const incoming = d.frames || [];
+    serverRate = d.rate_hz || 0;
+    if (incoming.length) processIncoming(incoming);
+    if (typeof d.now === 'number' && d.now >= lastN) lastN = d.now;
+
+    updateConnection(d.age_s, serverRate);
+    renderAll();
+  } catch (e) {
+    $('conn-dot').className = 'conn-dot stale';
+    $('conn-label').textContent = 'backend unreachable';
+  } finally {
+    pollTimer = setTimeout(poll, 250);
+  }
+}
+
+$('calibrate').addEventListener('click', () => startCalibration('button'));
+$('mark').addEventListener('click', () => {
+  const latest = frames.length ? frames[frames.length - 1] : null;
+  postEvent('mark', { n: latest ? latest.n : null, nsd: latest ? latest.nsd : null });
+  const b = $('mark');
+  b.textContent = 'Marked';
+  setTimeout(() => { b.textContent = 'Mark'; }, 800);
+});
+window.addEventListener('resize', renderAll);
+if (window.__LIVE_PRELOAD__) {
+  const pre = window.__LIVE_PRELOAD__;
+  frames = Array.isArray(pre.frames) ? pre.frames.slice(-600) : [];
+  if (frames.length) lastBoardMs = frames[frames.length - 1].board_ms;
+  lastN = pre.now || 0;
+  serverRate = pre.rate_hz || 0;
+  updateConnection(pre.age_s, serverRate);
+}
+startCalibration('auto');
+renderAll();
+poll();
+</script>
+</body>
+</html>
